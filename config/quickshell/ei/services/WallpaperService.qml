@@ -7,6 +7,7 @@ Singleton {
     id: root
 
     property string wallpaperDir: Quickshell.env("HOME") + "/Pictures/Wallpapers"
+    readonly property string defaultWallpaper: wallpaperDir + "/anime-night.jpg"
     property var wallpaperPaths: []
     property int currentIndex: -1
     property string currentWallpaper: (currentIndex >= 0 && currentIndex < wallpaperPaths.length) ? wallpaperPaths[currentIndex] : ""
@@ -182,9 +183,10 @@ Singleton {
             console.log("[WallpaperService] Config file not found or invalid. Loading defaults.");
         }
         
-        // Fallback to first wallpaper in directory
+        // Fallback to default wallpaper, or first wallpaper in directory
         if (wallpaperPaths.length > 0) {
-            currentIndex = 0;
+            const defaultIdx = wallpaperPaths.indexOf(defaultWallpaper);
+            currentIndex = defaultIdx !== -1 ? defaultIdx : 0;
             ensureHyprpaperRunning(currentWallpaper);
         }
     }
