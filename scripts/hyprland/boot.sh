@@ -2,7 +2,8 @@
 # Enhancing pacman with extra features
 
 # Source the library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Start script
 echo "$CYAN"
@@ -78,15 +79,7 @@ else
     note "Multilib repository is already enabled"
 fi
 
-# System Update
-note "Updating system..."
-if sudo pacman -Syy; then
-    ok "Package database synchronized"
-else
-    err "Failed to sync database!"
-fi
-
-# Install Required Packages
+# Install Required Packages (sync & upgrade together to avoid partial upgrades)
 required_pkgs=(
     base-devel
     gum
@@ -98,9 +91,9 @@ required_pkgs=(
     libnewt
 )
 
-note "Installing essential packages..."
+note "Updating system and installing essential packages..."
 
-if sudo pacman -S --noconfirm --needed "${required_pkgs[@]}"; then
+if sudo pacman -Syu --noconfirm --needed "${required_pkgs[@]}"; then
     ok "Essential packages installed"
 else
     err "Failed to install essential packages"

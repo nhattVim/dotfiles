@@ -2,7 +2,8 @@
 # XDG-Desktop-Portals #
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # start script
 xdg=(

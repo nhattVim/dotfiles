@@ -2,7 +2,8 @@
 # Script to install and setup Fcitx5 with Unikey support
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 pkgs=(
     fcitx5
@@ -52,29 +53,35 @@ EOF
 
 # Update Hotkey/TriggerKeys in Fcitx5 config
 act "Updating Fcitx5 Hotkey/TriggerKeys to Control + Left Shift"
-{
-    echo "[Hotkey/TriggerKeys]"
-    echo "0=Control+Shift+Shift_L"
-} | tee -a "$CONFIG_DIR/config"
-
-# Check if Fcitx5 is running
-if pgrep -x "fcitx5" >/dev/null; then
-    note "Fcitx5 is running. Stopping it first..."
-    pkill fcitx5
-    # Wait for the process to actually stop
-    while pgrep -x "fcitx5" >/dev/null; do sleep 0.5; done
+touch "$CONFIG_DIR/config"
+if grep -q '^\[Hotkey/TriggerKeys\]' "$CONFIG_DIR/config"; then
+    note "[Hotkey/TriggerKeys] already present in $CONFIG_DIR/config"
+else
+    {
+        echo "[Hotkey/TriggerKeys]"
+        echo "0=Control+Shift+Shift_L"
+    } | tee -a "$CONFIG_DIR/config" >/dev/null
 fi
 
-# Restart Fcitx5
-note "Starting Fcitx5..."
-fcitx5 -d >/dev/null 2>&1 &
-disown
+# Start/restart Fcitx5 only when a display session is active
+if [[ -n "$WAYLAND_DISPLAY" || -n "$DISPLAY" ]]; then
+    if pgrep -x "fcitx5" >/dev/null; then
+        note "Fcitx5 is running. Stopping it first..."
+        pkill fcitx5
+        while pgrep -x "fcitx5" >/dev/null; do sleep 0.5; done
+    fi
 
-# Check if Fcitx5 is running
-sleep 2
-if ! pgrep -x "fcitx5" >/dev/null; then
-    err "Failed to start Fcitx5! Try running 'fcitx5 -d' manually."
-    exit 1
+    note "Starting Fcitx5..."
+    fcitx5 -d >/dev/null 2>&1 &
+    disown
+
+    sleep 2
+    if ! pgrep -x "fcitx5" >/dev/null; then
+        err "Failed to start Fcitx5! Try running 'fcitx5 -d' manually."
+        exit 1
+    fi
+
+    ok "Fcitx5 is now running!"
+else
+    note "No display session active; Fcitx5 will start automatically with Hyprland."
 fi
-
-ok "Fcitx5 is now running!"

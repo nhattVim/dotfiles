@@ -2,11 +2,12 @@
 # NVIDIA Setup for Arch Linux / Hyprland
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Variables
 nvidia_pkgs=(
-    nvidia-dkms
+    nvidia-open-dkms
     nvidia-settings
     nvidia-utils
     lib32-nvidia-utils
@@ -19,8 +20,8 @@ nvidia_pkgs=(
 # Install kernel headers
 note "Installing kernel headers..."
 while read -r kernel; do
-    install_arch_pkg "${kernel}-headers"
-done < <(cat /usr/lib/modules/*/pkgbase)
+    [[ -n "$kernel" ]] && install_arch_pkg "${kernel}-headers"
+done < <(sort -u /usr/lib/modules/*/pkgbase)
 
 # Install NVIDIA packages
 note "Installing NVIDIA packages..."

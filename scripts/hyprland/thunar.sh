@@ -2,7 +2,8 @@
 # Thunar
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # start script
 thunar=(
@@ -24,7 +25,7 @@ if gum confirm "${CYAN} Do you want to set Thunar as the default file manager? $
     gio mime inode/directory thunar.desktop
     ok "Thunar has been set as the default file manager"
 else
-    note "You ask_choice not to set Thunar as the default file manager"
+    note "You chose not to set Thunar as the default file manager"
 fi
 
 # Init standard workspace folder

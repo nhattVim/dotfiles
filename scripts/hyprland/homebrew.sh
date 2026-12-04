@@ -2,10 +2,11 @@
 # Homebrew
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # start script
-if command -v brew &>/dev/null 2>&1; then
+if command -v brew &>/dev/null || [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
     ok "Homebrew already installed, moving on."
 else
     note "Install Homebrew"

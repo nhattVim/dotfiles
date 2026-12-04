@@ -1,7 +1,8 @@
 #!/bin/bash
 # required
 
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # start script
 echo "$CYAN"
@@ -17,7 +18,7 @@ echo " ---------------------- Script developed by nhattVim ---------------------
 echo "  ----------------- Github: https://github.com/nhattVim ------------------         "
 echo "$RESET"
 
-GUM_VERSION="0.17.0"
+GUM_VERSION="2.0.2"
 GUM_LINKDOWNLOADS="https://github.com/charmbracelet/gum/releases/download/v${GUM_VERSION}/gum_${GUM_VERSION}_amd64.deb"
 
 # update system
@@ -44,7 +45,7 @@ else
 fi
 
 # reload package manager
-PKGMN=$(command -v nala || command -v apt)
+detect_deb_pkgmn
 
 # package list
 pkgs=(
@@ -69,13 +70,17 @@ else
     if wget -O /tmp/gum.deb "$GUM_LINKDOWNLOADS"; then
         ok "gum.deb downloaded successfully."
         note "Installing gum..."
-        if sudo $PKGMN install -y /tmp/gum.deb; then
+        if sudo "$PKGMN" install -y /tmp/gum.deb; then
             ok "Installing gum successfully."
+            rm -f /tmp/gum.deb
         else
             err "Failed to install gum."
+            rm -f /tmp/gum.deb
+            exit 1
         fi
     else
         err "Failed to download gum."
+        exit 1
     fi
 fi
 

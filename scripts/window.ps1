@@ -1,4 +1,4 @@
-#Requires -RunAsAdministrator
+﻿#Requires -RunAsAdministrator
 
 #region Banner and Header
 # =============================================================================
@@ -380,9 +380,14 @@ if ($LASTEXITCODE -eq 0)
     }
 
     # Flow Launcher
-    $flowLauncherAppPath = (Get-Item "$env:USERPROFILE\scoop\apps\flow-launcher\current\app-*").FullName
-    $flowSettingsDir = Join-Path $flowLauncherAppPath "UserData\Settings\Settings.json"
-    Copy-Config -SourceName "flow-launcher\Settings.json" -DestinationPath $flowSettingsDir -IsFile
+    $flowLauncherItem = Get-Item "$env:USERPROFILE\scoop\apps\flow-launcher\current\app-*" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $flowBaseDir = if ($flowLauncherItem) { $flowLauncherItem.FullName } else { "$env:USERPROFILE\scoop\apps\flow-launcher\current" }
+    if (Test-Path $flowBaseDir) {
+        $flowSettingsDir = Join-Path $flowBaseDir "UserData\Settings\Settings.json"
+        Copy-Config -SourceName "flow-launcher\Settings.json" -DestinationPath $flowSettingsDir -IsFile
+    } else {
+        Write-ErrorLog "Flow Launcher directory not found. Skipping settings copy."
+    }
     
     Write-TaskDone "Application Configuration"
 } else
@@ -390,7 +395,7 @@ if ($LASTEXITCODE -eq 0)
     Write-ErrorLog "Failed to clone dotfiles repository. Skipping configuration."
 }
 
-# -- Step 7: Configure Neovim --
+# -- Step 6: Configure Neovim --
 Write-Log "Configuring Neovim..."
 $nvimConfigPath = Join-Path $env:LOCALAPPDATA "nvim"
 $nvimDataPath = Join-Path $env:LOCALAPPDATA "nvim-data"
@@ -410,7 +415,7 @@ try
     Write-ErrorLog "Failed to clone Neovim configuration."
 }
 
-# -- Step 8: Cleanup and Start Apps --
+# -- Step 7: Cleanup and Start Apps --
 Write-Log "Cleaning up temporary files..."
 if (Test-Path $dotfilesTempDir)
 { Remove-Item $dotfilesTempDir -Recurse -Force 
@@ -429,6 +434,6 @@ try
 }
 Write-TaskDone "Application Start"
 
-# -- Step 9: Final Restart Prompt --
+# -- Step 8: Final Restart Prompt --
 Prompt-ForRestart
 #endregion

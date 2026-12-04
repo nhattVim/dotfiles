@@ -2,9 +2,10 @@
 # Paru AUR Helper Installer
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
-ISAUR=$(command -v yay || command -v paru)
+ISAUR=$(command -v paru || command -v yay)
 
 if [ -n "$ISAUR" ]; then
     ok "AUR helper already installed: $ISAUR"
@@ -17,8 +18,8 @@ else
     while [ $attempt -le $MAX_RETRIES ]; do
         temp_dir=$(mktemp -d)
         note "Attempt $attempt: Cloning paru..."
-        if git clone https://aur.archlinux.org/paru.git "$temp_dir" && cd "$temp_dir"; then
-            if makepkg -si --noconfirm; then
+        if git clone https://aur.archlinux.org/paru.git "$temp_dir"; then
+            if (cd "$temp_dir" && makepkg -si --noconfirm); then
                 ok "Successfully installed paru!"
                 rm -rf "$temp_dir"
                 break
@@ -38,7 +39,7 @@ else
         exit 1
     fi
 
-    ISAUR=$(command -v yay || command -v paru)
+    ISAUR=$(command -v paru || command -v yay)
 fi
 
 # Update system before proceeding
@@ -52,9 +53,13 @@ $ISAUR -Syu --noconfirm || {
 
 # Configure AUR helper
 note "Generating package database for AUR helper..."
-$ISAUR -Y --gendb || err "Could not generate database"
+if [[ "$(basename "$ISAUR")" == "yay" ]]; then
+    $ISAUR -Y --gendb || err "Could not generate database"
 
-note "Enabling devel package tracking..."
-$ISAUR -Y --devel --save || err "Could not enable devel tracking"
+    note "Enabling devel package tracking..."
+    $ISAUR -Y --devel --save || err "Could not enable devel tracking"
+else
+    $ISAUR --gendb || err "Could not generate database"
+fi
 
 ok "AUR helper setup completed."

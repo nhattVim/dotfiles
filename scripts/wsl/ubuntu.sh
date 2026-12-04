@@ -2,10 +2,11 @@
 # config wsl
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Require boot script
-run_gnome_script "boot.sh"
+run_gnome_script "boot.sh" || exit 1
 
 # Start script
 gum style \
@@ -29,9 +30,7 @@ gum style \
     --align left --width 90 --margin "1 2" --padding "2 4" \
     "${YELLOW}WARN:${PINK} Ensure that you have a stable internet connection ${YELLOW}(Highly Recommended)  ${RESET}" \
     "                                                                                                       ${RESET}" \
-    "${YELLOW}WARN:${PINK} You will be required to answer some questions during the installation            ${RESET}" \
-    "                                                                                                       ${RESET}" \
-    "${YELLOW}WARN:${PINK} If you are installing on a VM, ensure to enable 3D acceleration else             ${RESET}"
+    "${YELLOW}WARN:${PINK} You will be required to answer some questions during the installation            ${RESET}"
 
 # Install package
 run_gnome_script "pkgs.sh"
@@ -40,11 +39,15 @@ run_gnome_script "pkgs.sh"
 if ! command -v win32yank.exe &>/dev/null; then
     act "Installing win32yank..."
     tmp_win32yank=$(mktemp -d)
-    curl -LO https://github.com/equalsraf/win32yank/releases/download/v0.1.1/win32yank-x64.zip &&
-        unzip win32yank-x64.zip -d "$tmp_win32yank" &&
+    if curl -fsSL -o "$tmp_win32yank/win32yank-x64.zip" https://github.com/equalsraf/win32yank/releases/download/v0.1.1/win32yank-x64.zip &&
+        unzip -q "$tmp_win32yank/win32yank-x64.zip" -d "$tmp_win32yank" &&
         chmod +x "$tmp_win32yank/win32yank.exe" &&
-        sudo mv "$tmp_win32yank/win32yank.exe" /usr/local/bin/ &&
-        rm -rf "$tmp_win32yank" win32yank-x64.zip
+        sudo mv "$tmp_win32yank/win32yank.exe" /usr/local/bin/; then
+        ok "win32yank installed successfully"
+    else
+        err "Failed to install win32yank"
+    fi
+    rm -rf "$tmp_win32yank"
 fi
 
 # Config MYnvim
@@ -63,16 +66,14 @@ git clone https://github.com/nhattVim/MYnvim.git ~/.config/nvim --depth 1 &&
     ok "Setup MYnvim successfully" || err "Failed to setup MYnvim"
 
 # Clone dotfiles
-cd $HOME
-if ! cd gnome_nhattVim 2>/dev/null; then
-    note "Cloning dotfiles..."
-    if git clone -b gnome https://github.com/nhattVim/dotfiles.git --depth 1 gnome_nhattVim; then
-        cd gnome_nhattVim
-        ok "Cloned dotfiles successfully"
-    else
-        err "Failed to clone dotfiles"
-        exit 1
-    fi
+DOTFILES_DIR=$(mktemp -d)
+trap 'rm -rf "$DOTFILES_DIR"' EXIT
+note "Cloning dotfiles..."
+if git clone -b gnome https://github.com/nhattVim/dotfiles.git --depth 1 "$DOTFILES_DIR"; then
+    ok "Cloned dotfiles successfully"
+else
+    err "Failed to clone dotfiles"
+    exit 1
 fi
 
 note "Starting configuration..."
@@ -85,7 +86,7 @@ folder=(
 
 # Back up configuration files
 for DIR in "${folder[@]}"; do
-    DIRPATH=~/.config/"$DIR"
+    DIRPATH="$HOME/.config/$DIR"
     if [ -d "$DIRPATH" ]; then
         note "Config for $DIR found, attempting to back up."
         BACKUP_DIR="$DIRPATH-backup-$(date +%m%d_%H%M)"
@@ -95,36 +96,32 @@ for DIR in "${folder[@]}"; do
 done
 
 # Copy configuration files
+mkdir -p "$HOME/.config"
 for ITEM in "${folder[@]}"; do
-    if [[ -d "config/$ITEM" ]]; then
-        cp -r "config/$ITEM" ~/.config
+    if [[ -d "$DOTFILES_DIR/config/$ITEM" ]]; then
+        cp -r "$DOTFILES_DIR/config/$ITEM" "$HOME/.config/"
         ok "Copied $ITEM successfully"
-    elif [[ -f "config/$ITEM" ]]; then
-        cp "config/$ITEM" ~/.config
+    elif [[ -f "$DOTFILES_DIR/config/$ITEM" ]]; then
+        cp "$DOTFILES_DIR/config/$ITEM" "$HOME/.config/"
         ok "Copied $ITEM successfully"
     fi
 done
 
 # Copy other files
-cp assets/.zshrc ~ && { ok "Copy completed"; } || {
-    err "Failed to copy .zshrc and .ideavimrc"
+cp "$DOTFILES_DIR/assets/.zshrc" "$HOME" && { ok "Copy completed"; } || {
+    err "Failed to copy .zshrc"
 }
 
-# remove dotfiles
-cd $HOME
-[ -d gnome_nhattVim ] &&
-    rm -rf gnome_nhattVim &&
-    ok "Remove old dotfiles successfully"
-
 # Check installation log
-if [ -f $HOME/install.log ]; then
-    gum confirm "${CYAN} Do you want to check log?" && gum pager <$HOME/install.log
+if [ -f "$HOME/install.log" ]; then
+    gum confirm "${CYAN} Do you want to check log?" && gum pager <"$HOME/install.log"
+    gum confirm "${CYAN} Do you want to reinstall failed packages?" && retry_failed_installs
 fi
 
 # Change shell to zsh
 note "Changing shell to zsh..."
-chsh -s /bin/zsh
-cd $HOME
+chsh -s "$(command -v zsh)" || err "Failed to change shell"
+cd "$HOME"
 
 ok "Setup completed successfully!"
 zsh

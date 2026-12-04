@@ -2,7 +2,8 @@
 # Custom grub theme
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Variables
 theme="Rappa"
@@ -42,8 +43,8 @@ if gum confirm "${CYAN}Do you want to install grub custom theme?${RESET}"; then
     fi
 
     # Update GRUB_TIMEOUT
-    sudo sed -i "s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=\"-1\"/" "$grub"
-    sudo sed -i "s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=\"menu\"/" "$grub"
+    sudo sed -i "s/^#*GRUB_TIMEOUT=.*/GRUB_TIMEOUT=\"-1\"/" "$grub"
+    sudo sed -i "s/^#*GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=\"menu\"/" "$grub"
     ok "Disable grub timeouts in $grub"
 
     # # Check and diable SUBMENU

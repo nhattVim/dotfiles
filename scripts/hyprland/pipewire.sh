@@ -2,7 +2,8 @@
 # Pipewire and Pipewire Audio Stuff #
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # start
 install=(
@@ -26,9 +27,11 @@ for PKG in "${uninstall[@]}"; do
 done
 
 # Disabling pulseaudio to avoid conflicts
-note "Disabling pulseaudio if exits"
-disable_service --user pulseaudio.socket
-disable_service --user pulseaudio.service
+if [[ -n "$DBUS_SESSION_BUS_ADDRESS" ]]; then
+    note "Disabling pulseaudio if exists"
+    disable_service --user pulseaudio.socket
+    disable_service --user pulseaudio.service
+fi
 
 # Pipewire
 note "Installing pipewire packages..."

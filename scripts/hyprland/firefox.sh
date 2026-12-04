@@ -3,6 +3,7 @@
 
 # Source library
 . <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 note "Customizing Firefox..."
 
@@ -58,4 +59,4 @@ if [[ ! -f "$PROFILE_INI" ]]; then
     ok "Firefox profile generated!"
 fi
 
-bash <(curl -fsSL https://nhattVim.github.io/firefox.sh)
+run_remote_script "https://nhattVim.github.io/firefox.sh"

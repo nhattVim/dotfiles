@@ -2,7 +2,8 @@
 # Yay AUR Helper Installer
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 ISAUR=$(command -v yay || command -v paru)
 
@@ -17,8 +18,8 @@ else
     while [ $attempt -le $MAX_RETRIES ]; do
         temp_dir=$(mktemp -d)
         note "Attempt $attempt: Cloning yay..."
-        if git clone https://aur.archlinux.org/yay.git "$temp_dir" && cd "$temp_dir"; then
-            if makepkg -si --noconfirm; then
+        if git clone https://aur.archlinux.org/yay.git "$temp_dir"; then
+            if (cd "$temp_dir" && makepkg -si --noconfirm); then
                 ok "Successfully installed yay!"
                 rm -rf "$temp_dir"
                 break
@@ -52,9 +53,13 @@ $ISAUR -Syu --noconfirm || {
 
 # Configure AUR helper
 note "Generating package database for AUR helper..."
-$ISAUR -Y --gendb || err "Could not generate database"
+if [[ "$(basename "$ISAUR")" == "yay" ]]; then
+    $ISAUR -Y --gendb || err "Could not generate database"
 
-note "Enabling devel package tracking..."
-$ISAUR -Y --devel --save || err "Could not enable devel tracking"
+    note "Enabling devel package tracking..."
+    $ISAUR -Y --devel --save || err "Could not enable devel tracking"
+else
+    $ISAUR --gendb || err "Could not generate database"
+fi
 
 ok "AUR helper setup completed."

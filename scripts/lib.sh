@@ -11,12 +11,12 @@ fi
 # ============================================================
 # Colors & Logging
 # ============================================================
-RED="$(tput setaf 1)"
-GREEN="$(tput setaf 2)"
-YELLOW="$(tput setaf 3)"
-CYAN="$(tput setaf 6)"
-PINK="$(tput setaf 5)"
-RESET="$(tput sgr0)"
+RED="$(tput setaf 1 2>/dev/null || printf '\033[31m')"
+GREEN="$(tput setaf 2 2>/dev/null || printf '\033[32m')"
+YELLOW="$(tput setaf 3 2>/dev/null || printf '\033[33m')"
+CYAN="$(tput setaf 6 2>/dev/null || printf '\033[36m')"
+PINK="$(tput setaf 5 2>/dev/null || printf '\033[35m')"
+RESET="$(tput sgr0 2>/dev/null || printf '\033[0m')"
 
 ok() { echo -e "\n${GREEN}[OK]${RESET} - $1\n"; }
 err() { echo -e "\n${RED}[ERROR]${RESET} - $1\n"; }
@@ -38,13 +38,43 @@ ask_choice() {
 # Globals
 # ============================================================
 LOG_FILE="$HOME/install.log"
-ISAUR=$(basename "$(command -v paru || command -v yay)")
-PKGMN=$(basename "$(command -v nala || command -v apt)")
+ISAUR=""
+PKGMN=""
+
+detect_aur_helper() {
+    if command -v paru &>/dev/null; then
+        ISAUR="paru"
+    elif command -v yay &>/dev/null; then
+        ISAUR="yay"
+    else
+        ISAUR=""
+    fi
+}
+
+detect_deb_pkgmn() {
+    if command -v nala &>/dev/null; then
+        PKGMN="nala"
+    elif command -v apt &>/dev/null; then
+        PKGMN="apt"
+    else
+        PKGMN=""
+    fi
+}
+
+detect_aur_helper
+detect_deb_pkgmn
 
 # ============================================================
 # Install functions
 # ============================================================
 install_arch_pkg() {
+    [[ -z "$ISAUR" ]] && detect_aur_helper
+    if [[ -z "$ISAUR" ]]; then
+        err "No AUR helper (paru/yay) found."
+        echo "[aur] $1 failed" >>"$LOG_FILE"
+        return 1
+    fi
+
     if $ISAUR -Q "$1" &>/dev/null; then
         ok "$1 is already installed. Skipping ..."
         return 0
@@ -64,13 +94,20 @@ install_arch_pkg() {
 }
 
 install_deb_pkg() {
+    [[ -z "$PKGMN" ]] && detect_deb_pkgmn
+    if [[ -z "$PKGMN" ]]; then
+        err "No Debian package manager (nala/apt) found."
+        echo "[deb] $1 failed" >>"$LOG_FILE"
+        return 1
+    fi
+
     if dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q " installed"; then
         ok "$1 is already installed. Skipping ..."
         return 0
     fi
 
     act "Installing $1 with $PKGMN ..."
-    sudo $PKGMN install -y "$1"
+    sudo "$PKGMN" install -y "$1"
 
     if dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q " installed"; then
         ok "$1 was installed"
@@ -93,16 +130,22 @@ uninstall_arch_pkg() {
 # Clean up backup folders in ~/.config
 # ============================================================
 cleanup_backups() {
-    CONFIG_DIR="$HOME/.config"
-    BACKUP_PREFIX="-backup"
+    local CONFIG_DIR="$HOME/.config"
+    local BACKUP_PREFIX="-backup"
+    local had_nullglob=0
+    local DIR BACKUP latest_backup
+    local -a BACKUP_DIRS
 
     act "Performing clean up backup folders"
 
-    [[ -n "$BASH_VERSION" ]] && shopt -s nullglob
+    if [[ -n "$BASH_VERSION" ]]; then
+        shopt -q nullglob && had_nullglob=1
+        shopt -s nullglob
+    fi
     [[ -n "$ZSH_VERSION" ]] && setopt +o nomatch
 
     for DIR in "$CONFIG_DIR"/*; do
-        [[ ! -d "$DIR" ]] && continue
+        [[ ! -d "$DIR" || "$DIR" == *"$BACKUP_PREFIX"* ]] && continue
 
         BACKUP_DIRS=()
         for BACKUP in "$DIR"$BACKUP_PREFIX*; do
@@ -110,7 +153,7 @@ cleanup_backups() {
         done
 
         if [[ ${#BACKUP_DIRS[@]} -gt 0 ]]; then
-            IFS=$'\n' BACKUP_DIRS=($(printf "%s\n" "${BACKUP_DIRS[@]}" | sort -r))
+            mapfile -t BACKUP_DIRS < <(printf "%s\n" "${BACKUP_DIRS[@]}" | sort -r)
             latest_backup="${BACKUP_DIRS[0]}"
 
             if gum confirm "${CYAN}Found backups for: ${DIR##*/}. Keep only the latest backup?${RESET}" \
@@ -127,6 +170,10 @@ cleanup_backups() {
             fi
         fi
     done
+
+    if [[ -n "$BASH_VERSION" && $had_nullglob -eq 0 ]]; then
+        shopt -u nullglob
+    fi
 }
 
 # ============================================================
@@ -137,22 +184,26 @@ retry_failed_installs() {
 
     [[ ! -f "$LOG_FILE" ]] && return 0
 
+    detect_aur_helper
+    detect_deb_pkgmn
+
     # aur pkgs
-    ISAUR=$(basename "$(command -v paru || command -v yay)")
     while read -r pkg; do
         [[ -z "$pkg" ]] && continue
         if install_arch_pkg "$pkg"; then
-            sed -i "\|^\[aur\] $pkg failed|d" "$LOG_FILE"
+            grep -vxF "[aur] $pkg failed" "$LOG_FILE" >"${LOG_FILE}.tmp" || true
+            mv "${LOG_FILE}.tmp" "$LOG_FILE"
         fi
-    done < <(grep "^\[aur\]" "$LOG_FILE" | awk '{print $2}')
+    done < <(grep "^\[aur\]" "$LOG_FILE" | awk '{print $2}' | sort -u)
 
     # deb pkgs
     while read -r pkg; do
         [[ -z "$pkg" ]] && continue
         if install_deb_pkg "$pkg"; then
-            sed -i "\|^\[deb\] $pkg failed|d" "$LOG_FILE"
+            grep -vxF "[deb] $pkg failed" "$LOG_FILE" >"${LOG_FILE}.tmp" || true
+            mv "${LOG_FILE}.tmp" "$LOG_FILE"
         fi
-    done < <(grep "^\[deb\]" "$LOG_FILE" | awk '{print $2}')
+    done < <(grep "^\[deb\]" "$LOG_FILE" | awk '{print $2}' | sort -u)
 
     # clean up log if empty
     [[ -s "$LOG_FILE" ]] || rm -f "$LOG_FILE"
@@ -278,12 +329,20 @@ disable_service() {
         # Disable / stop service
         if [[ "$with_now" == true ]]; then
             act "Disabling and stopping $svc..."
-            "${cmd[@]}" disable --now "$svc"
-            ok "$svc disabled and stopped"
+            if "${cmd[@]}" disable --now "$svc"; then
+                ok "$svc disabled and stopped"
+            else
+                err "Failed to disable/stop $svc"
+                return 1
+            fi
         else
             act "Disabling $svc (will not stop now)..."
-            "${cmd[@]}" disable "$svc"
-            ok "$svc disabled (not stopped)"
+            if "${cmd[@]}" disable "$svc"; then
+                ok "$svc disabled (not stopped)"
+            else
+                err "Failed to disable $svc"
+                return 1
+            fi
         fi
     done
 }
@@ -293,7 +352,8 @@ disable_service() {
 # ============================================================
 setup_github_ssh() {
     note "Enter your GitHub token: "
-    read -s TOKEN
+    read -rs TOKEN
+    echo
 
     # Check if token is empty
     if [[ -z "$TOKEN" ]]; then
@@ -302,7 +362,8 @@ setup_github_ssh() {
     fi
 
     # Define variables
-    TEMP_DIR="$HOME/temp_secrets_$$"
+    local TEMP_DIR SSH_DIR REPO_URL
+    TEMP_DIR=$(mktemp -d)
     REPO_URL="https://$TOKEN@github.com/nhattVim/sshKey"
 
     # Clone repository
@@ -310,6 +371,7 @@ setup_github_ssh() {
     if git -c credential.helper= clone "$REPO_URL" "$TEMP_DIR" &>/dev/null; then
         ok "Repository cloned successfully"
     else
+        rm -rf "$TEMP_DIR"
         err "Failed to clone repo. Check token or access rights."
         return 1
     fi
@@ -317,14 +379,17 @@ setup_github_ssh() {
     # Prepare SSH directory
     SSH_DIR="$HOME/.ssh"
     mkdir -p "$SSH_DIR"
+    chmod 700 "$SSH_DIR"
 
     # Copy SSH keys
     act "Copying SSH keys from repo..."
     if cp "$TEMP_DIR/linux/id_ed25519" "$SSH_DIR/id_ed25519" 2>/dev/null &&
         cp "$TEMP_DIR/linux/id_ed25519.pub" "$SSH_DIR/id_ed25519.pub" 2>/dev/null; then
         chmod 600 "$SSH_DIR/id_ed25519"
+        chmod 644 "$SSH_DIR/id_ed25519.pub"
         ok "SSH keys copied"
     else
+        rm -rf "$TEMP_DIR"
         err "Failed to copy SSH keys"
         return 1
     fi
@@ -332,9 +397,9 @@ setup_github_ssh() {
     # Configure SSH
     cat >"$SSH_DIR/config" <<EOF
 Host github.com
-    StrictHostKeyChecking no
-    UserKnownHostsFile /dev/null
+    StrictHostKeyChecking accept-new
 EOF
+    chmod 600 "$SSH_DIR/config"
     ok "SSH config applied"
 
     # Configure Git safely
@@ -352,6 +417,24 @@ EOF
 # ============================================================
 # External installers
 # ============================================================
-run_hypr_script() { bash <(curl -sSL "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/hyprland/$1"); }
-run_gnome_script() { bash <(curl -sSL "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/gnome/$1"); }
-run_wsl_script() { bash <(curl -sSL "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/wsl/$1"); }
+run_remote_script() {
+    local url="$1"
+    shift
+    local tmp_script status
+    tmp_script=$(mktemp) || return 1
+
+    if ! curl -fsSL "$url" -o "$tmp_script"; then
+        rm -f "$tmp_script"
+        err "Failed to download script: $url"
+        return 1
+    fi
+
+    bash "$tmp_script" "$@"
+    status=$?
+    rm -f "$tmp_script"
+    return $status
+}
+
+run_hypr_script() { run_remote_script "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/hyprland/$1"; }
+run_gnome_script() { run_remote_script "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/gnome/$1"; }
+run_wsl_script() { run_remote_script "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/wsl/$1"; }

@@ -2,7 +2,8 @@
 # Asus ROG Laptops #
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Packages
 pacman=(power-profiles-daemon switcheroo-control)
@@ -36,6 +37,13 @@ ask_confirm "Do you want to set battery charging limit (only for laptop)?" batte
 
 if [ "$battery" == "Y" ]; then
     act "Setting up battery charge limit."
-    number=$(gum input --prompt="-> " --width 80 --placeholder "Enter the battery charge limit (0 - 100):")
-    asusctl battery limit $number
+    while true; do
+        number=$(gum input --prompt="-> " --width 80 --placeholder "Enter the battery charge limit (20 - 100):")
+        if [[ "$number" =~ ^[0-9]+$ && "$number" -ge 20 && "$number" -le 100 ]]; then
+            asusctl battery limit "$number" && ok "Battery limit set to ${number}%" || err "Failed to set battery limit"
+            break
+        else
+            err "Invalid input. Please enter a number between 20 and 100."
+        fi
+    done
 fi

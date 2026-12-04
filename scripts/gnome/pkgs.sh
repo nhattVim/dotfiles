@@ -2,7 +2,8 @@
 # Install packages
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Variable
 PIPES="https://github.com/pipeseroni/pipes.sh"
@@ -62,12 +63,12 @@ for PKG in "${pkgs[@]}"; do
 done
 
 # Remove old version of Node.js
-command -v node &>/dev/null && sudo $PKGMN remove node -y
+dpkg -s nodejs &>/dev/null && sudo "$PKGMN" remove nodejs -y
 
 # Install NVM (Node Version Manager)
-if ! command -v nvm &>/dev/null; then
+if [ ! -d "$HOME/.nvm" ]; then
     note "Installing NVM (Node Version Manager)..."
-    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.2/install.sh | bash
+    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
 
     export NVM_DIR="$HOME/.nvm"
     [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
@@ -84,9 +85,9 @@ fi
 # Install Rust
 if ! command -v rustc &>/dev/null; then
     note "Install Rust ..."
-    if curl --proto '=https' --tlsv1.2 -sSf "https://sh.rustup.rs" | sh; then
+    if curl --proto '=https' --tlsv1.2 -sSf "https://sh.rustup.rs" | sh -s -- -y; then
         ok "Rust was installed"
-        . $HOME/.cargo/env
+        . "$HOME/.cargo/env"
     else
         err "Rust install had failed"
     fi
@@ -114,11 +115,12 @@ else
     if wget -O /tmp/arttime.deb "$ARTTIME"; then
         ok "Download arttime.deb successfully"
         note "Installing arttime ..."
-        if sudo $PKGMN install -y /tmp/arttime.deb; then
+        if sudo "$PKGMN" install -y /tmp/arttime.deb; then
             ok "Arttime was installed"
         else
             err "Arttime install had failed"
         fi
+        rm -f /tmp/arttime.deb
     else
         err "Failed to download arttime.deb"
     fi
@@ -129,17 +131,19 @@ if command -v colorscript &>/dev/null; then
     ok "Colorscript already installed, moving on"
 else
     note "Clone shell-color-scripts repository ..."
+    rm -rf /tmp/colorscript
     if git clone "$COLORSCRIPT" /tmp/colorscript; then
         ok "Clone shell-color-scripts successfully"
         note "Installing shell-color-scripts ..."
-        if cd /tmp/colorscript &&
+        if (cd /tmp/colorscript &&
             sudo make install &&
-            sudo cp completions/_colorscript /usr/share/zsh/site-functions &&
-            cd - &>/dev/null; then
+            sudo mkdir -p /usr/share/zsh/site-functions &&
+            sudo cp completions/_colorscript /usr/share/zsh/site-functions/); then
             ok "Shell-color-scripts was installed"
         else
             err "Failed to install shell-color-scripts"
         fi
+        rm -rf /tmp/colorscript
     else
         err "Failed to download shell-color-scripts"
     fi
@@ -150,14 +154,16 @@ if command -v pipes.sh &>/dev/null; then
     ok "Pipes.sh already installed, moving on."
 else
     note "Clone pipe.sh repository ..."
+    rm -rf /tmp/pipes.sh
     if git clone "$PIPES" /tmp/pipes.sh; then
         ok "Clone pipe.sh successfully"
         note "Installing pipes.sh ..."
-        if cd /tmp/pipes.sh && make PREFIX=$HOME/.local install && cd - &>/dev/null; then
+        if (cd /tmp/pipes.sh && make PREFIX="$HOME/.local" install); then
             ok "Install pipes.sh successfully"
         else
             err "Failed to install pipes.sh"
         fi
+        rm -rf /tmp/pipes.sh
     else
         err "Failed to clone pipe.sh repository"
     fi
@@ -168,9 +174,13 @@ if command -v fastfetch &>/dev/null; then
     ok "Fastfetch already installed, moving on"
 else
     note "Install fastfetch ..."
-    wget -qO fastfetch.tar.gz https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fastfetch-linux-amd64.tar.gz
-    sudo tar xf fastfetch.tar.gz --strip-components=3 -C /usr/local/bin fastfetch-linux-amd64/usr/bin/fastfetch
-    rm -rf fastfetch.tar.gz
+    if wget -qO /tmp/fastfetch.tar.gz https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fastfetch-linux-amd64.tar.gz &&
+        sudo tar xf /tmp/fastfetch.tar.gz --strip-components=3 -C /usr/local/bin fastfetch-linux-amd64/usr/bin/fastfetch; then
+        ok "Fastfetch was installed"
+    else
+        err "Failed to install fastfetch"
+    fi
+    rm -f /tmp/fastfetch.tar.gz
 fi
 
 # Install Lazygit
@@ -178,7 +188,7 @@ if command -v lazygit &>/dev/null; then
     ok "Lazygit already installed, moving on"
 else
     note "Download lazygit.tar.gz ..."
-    if wget -O /tmp/lazygit.tar.gz "$LAZYGIT" && tar -xf /tmp/lazygit.tar.gz -C /tmp; then
+    if [[ -n "$LAZYGIT_VERSION" ]] && wget -O /tmp/lazygit.tar.gz "$LAZYGIT" && tar -xf /tmp/lazygit.tar.gz -C /tmp lazygit; then
         ok "Download lazygit.tar.gz successfully"
         note "Installing lazygit ..."
         if sudo install /tmp/lazygit /usr/local/bin; then
@@ -186,15 +196,16 @@ else
         else
             err "Failed to install lazygit"
         fi
+        rm -f /tmp/lazygit /tmp/lazygit.tar.gz
     else
         err "Failed to download lazygit"
     fi
 fi
 
 # Install Neovim
-if command -v nvim &>/dev/null; then
+if dpkg -s neovim &>/dev/null; then
     note "Remove old version of NeoVim"
-    sudo $PKGMN remove neovim -y
+    sudo "$PKGMN" remove neovim -y
 fi
 
 note "Downloading latest version of Neovim..."

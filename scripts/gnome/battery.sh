@@ -2,7 +2,8 @@
 # set battery charge limit
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # start script
 note "Setting up battery charge limit"
@@ -21,10 +22,14 @@ while true; do
     if [[ "$number" =~ ^[0-9]+$ && "$number" -ge 0 && "$number" -le 100 ]]; then
         if [ -d "/sys/class/power_supply/BAT1" ]; then
             act "Configuring crontab for BAT1..."
-            echo "@reboot root echo $number > /sys/class/power_supply/BAT1/charge_control_end_threshold" | sudo tee -a /etc/crontab
+            sudo sed -i '/charge_control_end_threshold/d' /etc/crontab
+            echo "@reboot root echo $number > /sys/class/power_supply/BAT1/charge_control_end_threshold" | sudo tee -a /etc/crontab >/dev/null
+            echo "$number" | sudo tee /sys/class/power_supply/BAT1/charge_control_end_threshold >/dev/null
         elif [ -d "/sys/class/power_supply/BAT0" ]; then
             act "Configuring crontab for BAT0..."
-            echo "@reboot root echo $number > /sys/class/power_supply/BAT0/charge_control_end_threshold" | sudo tee -a /etc/crontab
+            sudo sed -i '/charge_control_end_threshold/d' /etc/crontab
+            echo "@reboot root echo $number > /sys/class/power_supply/BAT0/charge_control_end_threshold" | sudo tee -a /etc/crontab >/dev/null
+            echo "$number" | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold >/dev/null
         else
             err "Battery not found"
             exit 1

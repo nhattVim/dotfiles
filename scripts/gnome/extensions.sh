@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 SCHEMA_DIR="/usr/share/glib-2.0/schemas/"
 
@@ -47,11 +48,6 @@ pipx install gnome-extensions-cli --system-site-packages &&
 
 note "Disabling default Ubuntu extensions"
 for EXTS in "${disable_exts[@]}"; do
-    gnome-extensions disable "$EXTS" &&
-        ok "$EXTS disabled successfully" ||
-        err "$EXTS disable failed"
-done
-for EXTS in "${disable_exts[@]}"; do
     if gnome-extensions list | grep -q "$EXTS"; then
         gnome-extensions disable "$EXTS" &&
             ok "$EXTS disabled successfully" ||
@@ -61,7 +57,10 @@ for EXTS in "${disable_exts[@]}"; do
     fi
 done
 
-gum confirm "To install Gnome extensions, you need to accept some confirmations. Are you ready?"
+if ! gum confirm "To install Gnome extensions, you need to accept some confirmations. Are you ready?"; then
+    note "Skipping Gnome extensions installation."
+    exit 0
+fi
 
 export PATH="$HOME/.local/bin:$PATH"
 

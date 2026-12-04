@@ -2,7 +2,8 @@
 # SDDM
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Packages to install
 sddm_packages=(
@@ -62,7 +63,7 @@ select_theme_variant() {
     local variants=()
     while IFS= read -r file; do
         variants+=("$(basename "$file" .conf)")
-    done < <(find "$theme_dir/Themes" -maxdepth 1 -type f -name "*.conf" 2>/dev/null)
+    done < <(find "$theme_dir/Themes" -maxdepth 1 -type f -name "*.conf" 2>/dev/null | sort)
 
     [ ${#variants[@]} -eq 0 ] && {
         err "No theme variants found!"
@@ -71,7 +72,12 @@ select_theme_variant() {
 
     # User selection
     note "Select theme variant (Preview on: ${CYAN}https://github.com/keyitdev/sddm-astronaut-theme):${RESET}"
-    local selected=$(ask_choice "${variants[@]}")
+    local selected
+    selected=$(ask_choice "${variants[@]}")
+    if [[ -z "$selected" ]]; then
+        note "No theme variant selected, keeping default."
+        return 0
+    fi
 
     # Apply selection
     sudo sed -i "s|^ConfigFile=.*|ConfigFile=Themes/$selected.conf|" "$metadata_file"

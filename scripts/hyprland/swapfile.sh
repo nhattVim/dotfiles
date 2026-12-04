@@ -2,7 +2,8 @@
 # set swapfile
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # Detect existing swap
 if [[ -n $(swapon --noheadings --show=NAME) ]]; then
@@ -11,7 +12,8 @@ fi
 
 # start script
 if ! gum confirm "${YELLOW} Do you want to set up swapfile? ${RESET}"; then
-    exit 1
+    note "Skipping swapfile setup."
+    exit 0
 fi
 
 note "Setting up swapfile."
@@ -30,28 +32,43 @@ if [[ -f "/swapfile" ]]; then
             ok "Old swapfile deleted and removed from /etc/fstab."
         fi
     else
-        exit 1
+        note "Keeping existing swapfile."
+        exit 0
     fi
 fi
 
+root_fstype=$(stat -f -c %T / 2>/dev/null)
+
 while true; do
-    read -rep "${PINK} Enter the size of swapfile(GB), recommend ${recommended_size}(GB): ${RESET}" number
+    number=$(gum input --prompt="-> " --value "$recommended_size" --placeholder "Enter the size of swapfile (GB), recommended ${recommended_size}GB:")
     if [[ "$number" =~ ^[1-9][0-9]*$ && "$number" -le 100 ]]; then
 
-        act "Creating swapfile of ${number}GB..."
-        if sudo dd if=/dev/zero of=/swapfile bs=1G count="$number" status=progress >/dev/null && sudo chmod 600 /swapfile >/dev/null; then
-            ok "Created and permissioned swapfile successfully."
+        if [[ "$root_fstype" == "btrfs" ]]; then
+            act "Creating Btrfs swapfile of ${number}GB..."
+            if sudo btrfs filesystem mkswapfile --size "${number}g" --uuid clear /swapfile &&
+                sudo swapon /swapfile; then
+                ok "Created, formatted, and activated Btrfs swapfile successfully."
+            else
+                err "Failed to create or activate Btrfs swapfile."
+                exit 1
+            fi
         else
-            err "Failed to create swapfile or set permissions."
-            exit 1
-        fi
+            act "Creating swapfile of ${number}GB..."
+            if sudo dd if=/dev/zero of=/swapfile bs=1G count="$number" status=progress >/dev/null &&
+                sudo chmod 600 /swapfile >/dev/null; then
+                ok "Created and permissioned swapfile successfully."
+            else
+                err "Failed to create swapfile or set permissions."
+                exit 1
+            fi
 
-        act "Formatting and activating swapfile..."
-        if sudo mkswap -U clear /swapfile >/dev/null && sudo swapon /swapfile >/dev/null; then
-            ok "Formatted and activated swapfile successfully."
-        else
-            err "Failed to format and activate swapfile."
-            exit 1
+            act "Formatting and activating swapfile..."
+            if sudo mkswap -U clear /swapfile >/dev/null && sudo swapon /swapfile >/dev/null; then
+                ok "Formatted and activated swapfile successfully."
+            else
+                err "Failed to format and activate swapfile."
+                exit 1
+            fi
         fi
 
         if [[ ! -f "/etc/fstab" ]]; then
@@ -72,6 +89,6 @@ while true; do
 
         break
     else
-        err "Invalid input. Please enter a valid number between 0 and 100."
+        err "Invalid input. Please enter a valid number between 1 and 100."
     fi
 done

@@ -2,39 +2,56 @@
 # Setup firefox
 
 # Source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 note "Customizing Firefox..."
 
-install_deb_pkg "firefox"
-if [ $? -ne 0 ]; then
-    exit 1
+if ! command -v firefox &>/dev/null; then
+    install_deb_pkg "firefox" || exit 1
 fi
 
-# Path to profiles.ini
-PROFILE_INI="$HOME/.mozilla/firefox/profiles.ini"
+get_profile_ini() {
+    local paths=(
+        "$HOME/snap/firefox/common/.mozilla/firefox/profiles.ini"
+        "$HOME/.mozilla/firefox/profiles.ini"
+        "$HOME/.config/mozilla/firefox/profiles.ini"
+    )
+
+    for p in "${paths[@]}"; do
+        [[ -f "$p" || -d "$(dirname "$p")" ]] && {
+            echo "$p"
+            return
+        }
+    done
+
+    echo "$HOME/.mozilla/firefox/profiles.ini"
+}
+
+PROFILE_INI="$(get_profile_ini)"
 
 # Generate Firefox profile if not exists
 if [ ! -f "$PROFILE_INI" ]; then
     note "Generating Firefox profile..."
-    firefox --headless &
+    firefox --headless >/dev/null 2>&1 &
 
     # Get Firefox PID
     FIREFOX_PID=$!
 
     # Wait for profiles.ini to be created
-    timeout=10
+    timeout=15
     while [ ! -f "$PROFILE_INI" ] && [ $timeout -gt 0 ]; do
         sleep 1
         ((timeout--))
     done
 
     # Kill Firefox if still running
-    if ps -p $FIREFOX_PID >/dev/null; then
-        kill $FIREFOX_PID
-        wait $FIREFOX_PID 2>/dev/null
+    if kill -0 "$FIREFOX_PID" 2>/dev/null; then
+        kill "$FIREFOX_PID" 2>/dev/null || true
+        wait "$FIREFOX_PID" 2>/dev/null || true
     fi
 
+    PROFILE_INI="$(get_profile_ini)"
     if [ ! -f "$PROFILE_INI" ]; then
         err "Failed to generate Firefox profile!"
         exit 1
@@ -44,7 +61,8 @@ if [ ! -f "$PROFILE_INI" ]; then
 fi
 
 # Get the profile path after ensuring it exists
-PROFILE_PATH="$HOME/.mozilla/firefox/$(awk -F= '/^Default=/{print $2; exit}' "$PROFILE_INI")"
+PROFILE_DIR="$(dirname "$PROFILE_INI")"
+PROFILE_PATH="$PROFILE_DIR/$(awk -F= '/^Default=/{print $2; exit}' "$PROFILE_INI")"
 
 # Validate PROFILE_PATH
 if [ ! -d "$PROFILE_PATH" ]; then

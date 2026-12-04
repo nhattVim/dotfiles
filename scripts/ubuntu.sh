@@ -2,7 +2,8 @@
 # config ubuntu
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 RUNNING_GNOME=$([[ "$XDG_CURRENT_DESKTOP" == *"GNOME"* ]] && echo true || echo false)
 
@@ -14,7 +15,7 @@ if [ ! -f /etc/os-release ]; then
 else
     # check ubuntu version
     . /etc/os-release
-    if [ "$ID" != "ubuntu" ] || [ $(echo "$VERSION_ID >= 24.04" | bc) != 1 ]; then
+    if [ "$ID" != "ubuntu" ] || ! dpkg --compare-versions "$VERSION_ID" ge "24.04"; then
         err "You are currently running: $ID $VERSION_ID"
         note "OS required: Ubuntu 24.04 or higher"
         note "Installation stopped"
@@ -34,7 +35,7 @@ gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
 
 # require
-run_gnome_script "boot.sh"
+run_gnome_script "boot.sh" || exit 1
 
 # start script
 gum style \
@@ -60,7 +61,7 @@ gum style \
     "                                                                                                       ${RESET}" \
     "${YELLOW}WARN:${PINK} You will be required to answer some questions during the installation            ${RESET}" \
     "                                                                                                       ${RESET}" \
-    "${YELLOW}WARN:${PINK} If you are installing on a VM, ensure to enable 3D acceleration else             ${RESET}"
+    "${YELLOW}WARN:${PINK} If you are installing on a VM, ensure to enable 3D acceleration ${RESET}"
 
 while true; do
     ask_confirm "Do you dual boot with window?" dual_boot
@@ -102,9 +103,6 @@ run_gnome_script "dotfiles.sh"
 # settings gnome
 run_gnome_script "settings.sh"
 
-# change keybindings
-run_gnome_script "hotkeys.sh"
-
 # install gnome extensions
 run_gnome_script "extensions.sh"
 
@@ -116,11 +114,11 @@ gsettings set org.gnome.desktop.screensaver lock-enabled true
 gsettings set org.gnome.desktop.session idle-delay 300
 
 # Check log
-if [ -f $HOME/install.log ]; then
-    gum confirm "${CYAN} Do you want to check log?" && gum pager <$HOME/install.log
+if [ -f "$HOME/install.log" ]; then
+    gum confirm "${CYAN} Do you want to check log?" && gum pager <"$HOME/install.log"
     gum confirm "${CYAN} Do you want to reinstall failed packages?" && retry_failed_installs
 fi
 
 # successfully
-ok "Yey! Installation Completed. Rebooting..."
+ok "Yey! Installation Completed!"
 gum confirm "${CYAN} Would you like to reboot now?" && sudo reboot

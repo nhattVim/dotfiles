@@ -2,10 +2,12 @@
 # config arch
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # init
-run_hypr_script "boot.sh" && clear
+run_hypr_script "boot.sh" || exit 1
+clear
 
 # start script
 gum style \
@@ -64,7 +66,7 @@ while true; do
         "FirefoxCSS:${YELLOW} $firefox ${RESET}" \
         "XDG-DESKTOP-PORTAL-HYPRLAND:${YELLOW} $xdph ${RESET}" \
         "Unikey:${YELLOW} $unikey ${RESET}" \
-        "${GREEN}\-\-\-\-\-\-\-\-\-\-\-\-\-\-${RESET}"
+        "${GREEN}------------------------------${RESET}"
 
     if gum confirm "${YELLOW} Are these options correct? ${RESET}"; then
         break
@@ -78,9 +80,11 @@ fi
 
 run_hypr_script "swapfile.sh"
 
-run_hypr_script "$aur_helper.sh"
+run_hypr_script "$aur_helper.sh" || exit 1
 
 run_hypr_script "pkgs.sh"
+
+run_hypr_script "pipewire.sh"
 
 if [ "$nvidia" == "Y" ]; then
     run_hypr_script "nvidia.sh"
@@ -127,8 +131,8 @@ run_hypr_script "input_group.sh"
 run_hypr_script "dotfiles.sh"
 
 # Check log
-if [ -f $HOME/install.log ]; then
-    gum confirm "${CYAN} Do you want to check log?" && gum pager <$HOME/install.log
+if [ -f "$HOME/install.log" ]; then
+    gum confirm "${CYAN} Do you want to check log?" && gum pager <"$HOME/install.log"
     gum confirm "${CYAN} Do you want to reinstall failed packages?" && retry_failed_installs
 fi
 

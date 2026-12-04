@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 DOTFILES_DIR=$(mktemp -d)
 trap 'rm -rf "$DOTFILES_DIR"' EXIT
@@ -59,7 +60,7 @@ cp -r "$DOTFILES_DIR/config/." "$HOME/.config/" && { ok "Copy config files compl
 
 # Copying wallpapers
 mkdir -p "$HOME/Pictures/Wallpapers"
-cp -r "$DOTFILES_DIR/Wallpapers" "$HOME/Pictures/" && { ok "Copy wallpapers completed"; } || {
+cp -r "$DOTFILES_DIR/Wallpapers/." "$HOME/Pictures/Wallpapers/" && { ok "Copy wallpapers completed"; } || {
     err "Failed to copy wallpapers"
 }
 
@@ -123,7 +124,8 @@ fi
 
 # if running in a VM is detected
 if hostnamectl | grep -q 'Chassis: vm'; then
-    note "Change default termial from kitty to foot"
+    note "VM detected: installing foot and changing default terminal from kitty to foot"
+    install_arch_pkg "foot"
     sed -i 's/kitty/foot/g' "$KEYBINDS_DIR"
 fi
 
@@ -135,17 +137,26 @@ detect_layout() {
             echo "$layout"
         fi
     elif command -v setxkbmap >/dev/null 2>&1; then
-        layout=$(setxkbmap -query | grep layout | awk '{print $2}')
+        layout=$(setxkbmap -query | awk '/layout/ {print $2}')
         if [ -n "$layout" ]; then
             echo "$layout"
         fi
     fi
 }
 
+update_kb_layout() {
+    local target_layout="$1"
+    local tmp_file
+    tmp_file=$(mktemp)
+    awk -v layout="$target_layout" '/kb_layout/ {$0 = "        kb_layout = \"" layout "\","} 1' "$SETTINGS_FILE" >"$tmp_file"
+    mv "$tmp_file" "$SETTINGS_FILE"
+    note "kb_layout $target_layout configured in settings."
+}
+
 # Detect the current keyboard layout
 layout=$(detect_layout)
 
-if [ "$layout" = "(unset)" ]; then
+if [[ -z "$layout" || "$layout" == "(unset)" ]]; then
     gum style \
         --border-foreground 212 --border rounded \
         --align left --width 80 --margin "1 2" --padding "2 4" \
@@ -169,14 +180,11 @@ if [ "$layout" = "(unset)" ]; then
     done
 fi
 
-note "Deteacting keyboard layout to prepare necessary changes in hyprland.conf before copying"
+note "Detecting keyboard layout to update settings.lua"
 
 # Prompt the user to confirm whether the detected layout is correct
-if gum confirm "${CYAN}Detected current keyboard layout is: ${YELLOW}'$layout'${RESET}${CYAN}.Is this correct?"; then
-    # If the detected layout is correct, update the 'kb_layout=' line in the file
-    awk -v layout="$layout" '/kb_layout/ {$0 = "        kb_layout = \"" layout "\","} 1' "$SETTINGS_FILE" >temp.lua
-    mv temp.lua "$SETTINGS_FILE"
-    note "kb_layout $layout configured in settings."
+if gum confirm "${CYAN}Detected current keyboard layout is: ${YELLOW}'$layout'${RESET}${CYAN}. Is this correct?"; then
+    update_kb_layout "$layout"
 else
     gum style \
         --border-foreground 212 --border rounded \
@@ -192,18 +200,20 @@ else
         "   - For example us, vn, kr, gb"
 
     act "Please enter a keyboard layout"
-    new_layout=$(gum input --prompt="-> " --placeholder "Keyboard layout")
+    while true; do
+        new_layout=$(gum input --prompt="-> " --placeholder "Keyboard layout")
+        if [ -n "$new_layout" ]; then
+            break
+        fi
+    done
 
-    # Update the 'kb_layout=' line with the correct layout in the file
-    awk -v new_layout="$new_layout" '/kb_layout/ {$0 = "        kb_layout = \"" new_layout "\","} 1' "$SETTINGS_FILE" >temp.lua
-    mv temp.lua "$SETTINGS_FILE"
-    note "kb_layout $new_layout configured in settings."
+    update_kb_layout "$new_layout"
 fi
 
 # additional wallpapers
 note "By default only a few wallpapers are copied..." && cd "$HOME"
 while true; do
-    if gum confirm "${CAT} Would you like to download additional wallpapers?"; then
+    if gum confirm "${CYAN} Would you like to download additional wallpapers?"; then
         note "Downloading additional wallpapers..."
         WALLPAPERS_DIR=$(mktemp -d)
         if git clone https://github.com/nhattVim/wallpapers --depth 1 "$WALLPAPERS_DIR"; then
@@ -230,8 +240,8 @@ done
 # Change shell to zsh
 note "Changing default shell to zsh..."
 
-if ! chsh -s "$(which zsh)"; then
+if chsh -s "$(command -v zsh)"; then
+    note "Shell changed successfully to zsh."
+else
     err "Failed to change shell"
 fi
-
-note "Shell changed successfully to zsh."

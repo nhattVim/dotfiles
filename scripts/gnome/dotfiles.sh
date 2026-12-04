@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh) && clear
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # start script
 gum style \
@@ -22,6 +23,7 @@ gum style \
 
 # dotfiles directory
 DOTFILES_DIR=$(mktemp -d)
+trap 'rm -rf "$DOTFILES_DIR"' EXIT
 
 # check dotfiles
 note "Cloning dotfiles..."
@@ -45,7 +47,7 @@ folders=(
 )
 
 # backup folders
-for DIR in "${folder[@]}"; do
+for DIR in "${folders[@]}"; do
     DIRPATH=$HOME/.config/"$DIR"
     if [ -d "$DIRPATH" ]; then
         note "Config for $DIR found, attempting to back up."
@@ -56,7 +58,7 @@ for DIR in "${folder[@]}"; do
 done
 
 # copy config folder
-mkdir -p $HOME/.config
+mkdir -p "$HOME/.config"
 cp -r "$DOTFILES_DIR/config/." "$HOME/.config/" && { ok "Copy config files completed"; } || {
     err "Failed to copy config files"
 }
@@ -71,29 +73,26 @@ fc-cache -fv && cleanup_backups
 
 # Download additional wallpapers
 note "Downloading additional wallpapers..."
-while true; do
-    if git clone https://github.com/nhattVim/wallpapers --depth 1; then
-        note "Wallpapers downloaded successfully."
+WALLPAPERS_DIR=$(mktemp -d)
+if git clone https://github.com/nhattVim/wallpapers --depth 1 "$WALLPAPERS_DIR"; then
+    note "Wallpapers downloaded successfully."
 
-        mkdir -p $HOME/Pictures/Wallpapers
-        if cp -R wallpapers/wallpapers/* $HOME/Pictures/Wallpapers/; then
-            note "Wallpapers copied successfully."
-            rm -rf wallpapers
-            break
-        else
-            err "Copying wallpapers failed."
-        fi
+    mkdir -p "$HOME/Pictures/Wallpapers"
+    if cp -R "$WALLPAPERS_DIR/wallpapers/"* "$HOME/Pictures/Wallpapers/"; then
+        note "Wallpapers copied successfully."
     else
-        err "Downloading additional wallpapers failed"
+        err "Copying wallpapers failed."
     fi
-done
+else
+    err "Downloading additional wallpapers failed"
+fi
+rm -rf "$WALLPAPERS_DIR"
 
 # Change shell to zsh
 note "Changing default shell to zsh..."
 
-while ! chsh -s $(which zsh); do
-    err "Authentication failed. Please enter the correct password."
-    sleep 1
-done
-
-note "Shell changed successfully to zsh."
+if chsh -s "$(command -v zsh)"; then
+    note "Shell changed successfully to zsh."
+else
+    err "Failed to change shell"
+fi

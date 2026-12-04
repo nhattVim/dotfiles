@@ -2,9 +2,10 @@
 # config arch
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
-PKGMN=$(command -v nala || command -v apt)
+detect_deb_pkgmn
 
 ask_choice "Choose your databases" "mysql" "sql" db
 
@@ -102,5 +103,5 @@ elif [ "$db" == "sql" ]; then
     fi
 
     ok "SQL Server is installed and configured"
-    ok "You can use IP address $(ifconfig | grep 'broadcast' | awk '{print $2}') to connect remote to SQL Server"
+    ok "You can use IP address $(hostname -I | awk '{print $1}') to connect remote to SQL Server"
 fi

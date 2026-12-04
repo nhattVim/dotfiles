@@ -2,10 +2,11 @@
 # config wsl
 
 # source library
-. <(curl -sSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+. <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
+declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 # require
-run_hypr_script "boot.sh"
+run_hypr_script "boot.sh" || exit 1
 
 # init
 clear
@@ -32,20 +33,18 @@ gum style \
     --align left --width 104 --margin "1 2" --padding "2 4" \
     "${YELLOW}WARN:${PINK} Ensure that you have a stable internet connection ${YELLOW}(Highly Recommended)          ${RESET}" \
     "                                                                                                               ${RESET}" \
-    "${YELLOW}WARN:${PINK} You will be required to answer some questions during the installation                    ${RESET}" \
-    "                                                                                                               ${RESET}" \
-    "${YELLOW}WARN:${PINK} If you are installing on a VM, ensure to enable 3D acceleration else Hyprland wont start ${RESET}"
+    "${YELLOW}WARN:${PINK} You will be required to answer some questions during the installation                    ${RESET}"
 
 echo
 ask_choice "Choose your AUR helper" "yay" "paru" aur_helper
 
-run_hypr_script "$aur_helper.sh"
+run_hypr_script "$aur_helper.sh" || exit 1
 
 packages=(
     git unzip tmux starship zsh make python-pip nodejs npm
     ripgrep fzf fastfetch lsd lazygit net-tools neovim bat
     ranger openssh btop wget nvtop cargo python-virtualenv
-    lolcat openssh curl aria2
+    lolcat curl aria2
     shell-color-scripts-git
     arttime-git
     pipes.sh
@@ -53,7 +52,7 @@ packages=(
 )
 
 # reload AUR
-ISAUR=$(command -v yay || command -v paru)
+detect_aur_helper
 
 # Installation of main components
 note "Installing packages"
@@ -78,11 +77,15 @@ fi
 if ! command -v win32yank.exe &>/dev/null; then
     act "Installing win32yank..."
     tmp_win32yank=$(mktemp -d)
-    curl -LO https://github.com/equalsraf/win32yank/releases/download/v0.1.1/win32yank-x64.zip &&
-        unzip win32yank-x64.zip -d "$tmp_win32yank" &&
+    if curl -fsSL -o "$tmp_win32yank/win32yank-x64.zip" https://github.com/equalsraf/win32yank/releases/download/v0.1.1/win32yank-x64.zip &&
+        unzip -q "$tmp_win32yank/win32yank-x64.zip" -d "$tmp_win32yank" &&
         chmod +x "$tmp_win32yank/win32yank.exe" &&
-        sudo mv "$tmp_win32yank/win32yank.exe" /usr/local/bin/ &&
-        rm -rf "$tmp_win32yank" win32yank-x64.zip
+        sudo mv "$tmp_win32yank/win32yank.exe" /usr/local/bin/; then
+        ok "win32yank installed successfully"
+    else
+        err "Failed to install win32yank"
+    fi
+    rm -rf "$tmp_win32yank"
 fi
 
 # Oh My Zsh
@@ -114,6 +117,7 @@ git clone https://github.com/nhattVim/MYnvim.git ~/.config/nvim --depth 1 &&
 
 # Remove old dotfiles if exist
 DOTFILES_DIR=$(mktemp -d)
+trap 'rm -rf "$DOTFILES_DIR"' EXIT
 note "Cloning dotfiles..."
 if git clone -b hyprland https://github.com/nhattVim/dotfiles.git --depth 1 "$DOTFILES_DIR"; then
     ok "Cloned dotfiles successfully"
@@ -122,7 +126,6 @@ else
 fi
 
 folder=(
-    neofetch
     fastfetch
     ranger
     tmux
@@ -156,19 +159,19 @@ cp $DOTFILES_DIR/assets/.zshrc $HOME && { ok "Copy completed"; } || {
     err "Failed to copy .zshrc"
 }
 
-if [ -f $HOME/install.log ]; then
-    gum confirm "${CYAN} Do you want to check log?" && gum pager <$HOME/install.log
+if [ -f "$HOME/install.log" ]; then
+    gum confirm "${CYAN} Do you want to check log?" && gum pager <"$HOME/install.log"
+    gum confirm "${CYAN} Do you want to reinstall failed packages?" && retry_failed_installs
 fi
 
 # Change shell to zsh
 note "Changing default shell to zsh..."
 
-while ! chsh -s /bin/zsh; do
-    err "Authentication failed. Please enter the correct password."
-    sleep 1
-done
-
-note "Shell changed successfully to zsh."
+if chsh -s "$(command -v zsh)"; then
+    note "Shell changed successfully to zsh."
+else
+    err "Failed to change shell"
+fi
 
 cleanup_backups
 
