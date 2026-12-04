@@ -1,6 +1,7 @@
 # Zsh Settings -----------------------------------------------------
 
 bindkey -e
+setopt AUTO_CD
 autoload -Uz compinit
 compinit -C
 
@@ -69,95 +70,39 @@ function nvims() {
     elif [[ $config == "Default" ]]; then
         config=""
     fi
-    NVIM_APPNAME=$config nvim $@
+    NVIM_APPNAME=$config nvim "$@"
 }
 
-# NeoVim Switcher
-alias cvim="NVIM_APPNAME=NvChad nvim"
-alias lvim="NVIM_APPNAME=LazyVim nvim"
-alias kvim="NVIM_APPNAME=Kickstart nvim"
-alias avim="NVIM_APPNAME=AstroNvim nvim"
+# Package manager (Arch)
+alias up='yay -Syu'
+alias yi='yay -S'
+alias yr='yay -Rns'
+alias yc='yay -Yc --noconfirm && yay -Sc --noconfirm'
+alias pclean='[[ -n "$(pacman -Qdtq)" ]] && sudo pacman -Rns $(pacman -Qdtq)'
 
-# Pacman
-alias spcc='sudo pacman -Rns $(pacman -Qdtq) --noconfirm'
-alias spuu='sudo pacman -Syu --noconfirm'
-alias spu='sudo pacman -Syy --noconfirm'
-alias spc='sudo pacman -Sc --noconfirm'
-alias sps='sudo pacman -Sy --noconfirm'
-alias spr='sudo pacman -R'
-
-# Yay
-alias syuu='yay -Syu --noconfirm'
-alias sycc='yay -Yc --noconfirm'
-alias syu='yay -Syy --noconfirm'
-alias syc='yay -Sc --noconfirm'
-alias sys='yay -Sy --noconfirm'
-alias syr='yay -Rns'
-
-# Homebrew
-alias bruu='brew update && brew upgrade'
-alias brr='brew uninstall'
-alias bri='brew install'
-alias brs='brew search'
-alias bru='brew update'
-alias brl='brew list'
-alias brf='brew info'
-
-# Git
-alias gg="git add . && git commit -m 'update' && git push origin"
-alias gp='git push origin'
-alias gc='git commit -m'
-alias go='git checkout'
-alias gs='git status'
-alias ga='git add .'
-alias gcl='git clone'
+# Git (OMZ git plugin already provides gst, ga, gcmsg, gco, gp, gcl...)
+alias gg="git add . && git commit -m 'update' && git push"
 
 # Lsd
 alias ls='lsd'
+alias ll='lsd -l'
 alias la='lsd -la'
-alias ll='lsd -ll'
 alias lt='lsd --tree'
-alias lta='lsd --tree -a'
-alias ltl='lsd --tree --long'
 
 # Dotnet
-alias dnb="dotnet build"
-alias dnr="dotnet run"
-alias dnt="dotnet test"
-alias dnc="dotnet clean"
-alias dnp="dotnet publish"
-alias dni="dotnet install"
-
-# Entity Framework Core Migrations
-alias dnm="dotnet ef migrations"
-alias dnma="dotnet ef migrations add"
-alias dnml="dotnet ef migrations list"
-alias dnmrm="dotnet ef migrations remove"
-alias dnmu="dotnet ef database update"
-alias dnminit="dotnet ef migrations add Init && dotnet ef database update"
-
-# Database Management
-alias dndu="dotnet ef database update"
-alias dndd="dotnet ef database drop"
+alias dnb='dotnet build'
+alias dnr='dotnet run'
+alias dnt='dotnet test'
+alias dnm='dotnet ef migrations'
+alias dnma='dotnet ef migrations add'
+alias dnmrm='dotnet ef migrations remove'
+alias dnmu='dotnet ef database update'
+alias dndd='dotnet ef database drop'
 
 # Tools
-alias cd..='cd ..'
-alias sd='sudo'
-alias cd-='cd -'
-alias lc='lolcat'
 alias se='sudoedit'
-alias cf='cpufetch'
-alias nf='neofetch'
-alias pipes='pipes.sh'
-alias matrix='cmatrix'
-alias cl='colorscript'
-alias pk='pokemon-colorscripts'
-alias xamppui='sudo /opt/lampp/manager-linux-x64.run'
-alias win='sudo efibootmgr --bootnext 0006 && reboot'
 alias myip="ip -4 -o addr show scope global | awk '{print \$4}' | cut -d/ -f1"
 alias dl='aria2c --enable-http-pipelining=true --max-concurrent-downloads=32 -s 32 -x 16 -k 8M --file-allocation=none --auto-file-renaming=false --summary-interval=0 --console-log-level=warn'
-alias time1="arttime --nolearn -a kissingcats -b kissingcats2 -t 'nhattruongNeoVim' --ac 6"
-alias time2="tty-clock -c -s"
 
 # --------------------------------------------------------------
 
