@@ -74,14 +74,11 @@ function nvims() {
 }
 
 # Package manager (Arch)
-alias up='yay -Syu'
+alias yu='yay -Syu'
 alias yi='yay -S'
 alias yr='yay -Rns'
 alias yc='yay -Yc --noconfirm && yay -Sc --noconfirm'
 alias pclean='[[ -n "$(pacman -Qdtq)" ]] && sudo pacman -Rns $(pacman -Qdtq)'
-
-# Git (OMZ git plugin already provides gst, ga, gcmsg, gco, gp, gcl...)
-alias gg="git add . && git commit -m 'update' && git push"
 
 # Lsd
 alias ls='lsd'

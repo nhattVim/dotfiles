@@ -105,12 +105,12 @@ local generated = {
         l = "right",
     },
 
-    -- Move window with ALT + HJKL
+    -- Move floating window pixel delta
     move_slow = {
-        h = { x = -20, y = 0 },
-        j = { x = 0, y = 20 },
-        k = { x = 0, y = -20 },
-        l = { x = 20, y = 0 },
+        h = { x = -40, y = 0 },
+        j = { x = 0, y = 40 },
+        k = { x = 0, y = -40 },
+        l = { x = 40, y = 00 },
     },
 
     -- Resize with CTRL + HJKL
@@ -138,19 +138,27 @@ for key, dir in pairs(generated.directions) do
     -- SUPER + HJKL: focus window
     bind(M .. "+" .. key, focus({ direction = dir }))
 
-    -- SUPER + SHIFT + HJKL: switch window
-    bind(M .. "+SHIFT+" .. key, win.move({ direction = dir }))
+    -- SUPER + SHIFT + HJKL: switch tiled window, or move floating window smoothly
+    bind(M .. "+SHIFT+" .. key, function()
+        local w = hl.get_active_window()
+        if w and w.floating then
+            hl.dispatch(win.move({
+                x = delta.x,
+                y = delta.y,
+                relative = true,
+            }))
+        else
+            hl.dispatch(win.move({ direction = dir }))
+        end
+    end, { repeating = true })
 
-    -- SUPER + ALT + HJKL: move window
-    bind(
-        M .. "+ALT+" .. key,
-        win.move({
-            x = delta.x,
-            y = delta.y,
-            relative = true,
-        }),
-        { repeating = true }
-    )
+    -- SUPER + ALT + HJKL: snap/switch floating window to monitor edges
+    bind(M .. "+ALT+" .. key, function()
+        local w = hl.get_active_window()
+        if w and w.floating then
+            hl.dispatch(win.move({ direction = dir }))
+        end
+    end)
 end
 
 for i = 1, 10 do
