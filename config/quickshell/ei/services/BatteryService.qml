@@ -8,8 +8,8 @@ Singleton {
 
     readonly property UPowerDevice primaryDevice: UPower.displayDevice
 
-    readonly property bool available: primaryDevice !== null && primaryDevice.type === UPowerDevice.Battery
+    readonly property bool available: primaryDevice !== null && primaryDevice.type === UPowerDeviceType.Battery
     readonly property real percentage: available ? (primaryDevice.percentage * 100) : 0
-    readonly property bool isCharging: available && primaryDevice.state === UPowerDevice.Charging
-    readonly property bool isPluggedIn: available && (primaryDevice.state === UPowerDevice.Charging || primaryDevice.state === UPowerDevice.FullyCharged)
+    readonly property bool isCharging: available && primaryDevice.state === UPowerDeviceState.Charging
+    readonly property bool isPluggedIn: available && (primaryDevice.state === UPowerDeviceState.Charging || primaryDevice.state === UPowerDeviceState.FullyCharged)
 }

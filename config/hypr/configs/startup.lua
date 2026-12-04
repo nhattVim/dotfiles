@@ -25,7 +25,7 @@ on("hyprland.start", function()
     exec("wl-paste --type image  --watch cliphist store")
 
     -- auto delete trash 30 days old
-    exec("trash-empty 30")
+    exec("trash-empty -f 30")
 
     --  Startup applications
     -- exec("fcitx5 -d")

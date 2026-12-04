@@ -25,7 +25,7 @@ end
 local keymaps = {
     -- EI
     ei = {
-        { M .. "+R", exec("qs -c ei kill; qs -c ei") },
+        { M .. "+R", exec("qs kill -c ei; sleep 0.2; qs -c ei") },
         { M .. "+D", q("dashboard") },
         { M .. "+W", q("wallpaper") },
         { M .. "+V", q("clipboard") },
@@ -67,7 +67,7 @@ local keymaps = {
 
     -- Special workspace
     special = {
-        { M .. "+U", ws.toggle_special("Scratchpad") },
+        { M .. "+U", ws.toggle_special("magic") },
         { M .. "+SHIFT+U", win.move({ workspace = "special:magic" }) },
         { M .. "+CTRL+U", win.move({ workspace = "e+0" }) },
     },
@@ -185,5 +185,5 @@ bind("XF86TouchpadToggle", function()
         enabled = tp,
     })
 
-    os.execute("notify-send 'Touchpad' '" .. (tp and "ENABLED" or "DISABLED") .. "'")
+    hl.exec_cmd("notify-send 'Touchpad' '" .. (tp and "ENABLED" or "DISABLED") .. "'")
 end)

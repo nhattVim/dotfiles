@@ -138,8 +138,6 @@ source = auto
 # You can define as many as 8 different colors. They range from bottom to top of screen
 # In the [color] section
 
-[color]
-
 gradient = 1
 
 gradient_count = 8
@@ -151,8 +149,6 @@ gradient_color_5 = '#BCADBB'
 gradient_color_6 = '#2B7F48'
 gradient_color_7 = '#16808F'
 gradient_color_8 = '#BCADBB'
-
-[color]
 
 [smoothing]
 

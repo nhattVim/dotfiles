@@ -84,8 +84,8 @@ local tag_mappings = {
 
     ["+settings"] = {
         "^(wihotspot(-gui)?)$",
-        "^([Bb]aobab|org.gnome.[Bb]aobab)$",
-        "^(gnome-disks|wihotspot(-gui)?)$",
+        "^([Bb]aobab|org\\.gnome\\.[Bb]aobab)$",
+        "^(gnome-disks|org\\.gnome\\.DiskUtility)$",
         "^(file-roller|org.gnome.FileRoller)$",
         "^(nm-applet|nm-connection-editor|blueman-manager)$",
         "^(qt5ct|qt6ct|[Yy]ad)$",
