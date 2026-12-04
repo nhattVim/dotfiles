@@ -65,6 +65,7 @@ pkgs=(
     noto-fonts-emoji
     noto-fonts-extra
     ttf-jetbrains-mono-nerd
+    ttf-nerd-fonts-symbols-mono
 )
 
 # ==============================================================================
