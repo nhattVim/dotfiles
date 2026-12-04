@@ -130,6 +130,8 @@ run_hypr_script "input_group.sh"
 
 run_hypr_script "dotfiles.sh"
 
+optimize_network
+
 # Check log
 if [ -f "$HOME/install.log" ]; then
     gum confirm "${CYAN} Do you want to check log?" && gum pager <"$HOME/install.log"

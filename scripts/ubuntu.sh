@@ -72,8 +72,8 @@ while true; do
         --border-foreground 6 --border rounded \
         --align left --width 50 --margin "1 2" --padding "2 4" \
         "${CYAN}Your selected options:" \
-        "Dual Boot:${YELLOW} $dual_boot" \
-        "Battery Charging Limit (Laptop Only):${YELLOW} $battery"
+        "Dual Boot:${YELLOW} $dual_boot ${RESET}" \
+        "Battery Charging Limit (Laptop Only):${YELLOW} $battery ${RESET}" \
     # "Firefoxcss:${YELLOW} $firefox ${RESET}"
 
     if gum confirm "${YELLOW} Are these options correct? ${RESET}"; then
@@ -108,6 +108,8 @@ run_gnome_script "extensions.sh"
 
 # change keybindings
 run_gnome_script "hotkeys.sh"
+
+optimize_network
 
 # Revert to normal idle and lock settings
 gsettings set org.gnome.desktop.screensaver lock-enabled true

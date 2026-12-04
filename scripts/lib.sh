@@ -438,3 +438,74 @@ run_remote_script() {
 run_hypr_script() { run_remote_script "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/hyprland/$1"; }
 run_gnome_script() { run_remote_script "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/gnome/$1"; }
 run_wsl_script() { run_remote_script "https://raw.githubusercontent.com/nhattVim/dotfiles/master/scripts/wsl/$1"; }
+
+# ============================================================
+# Network optimization
+# ============================================================
+optimize_network() {
+    local nm_conf_dir="/etc/NetworkManager/conf.d"
+    local resolved_stub="/run/systemd/resolve/stub-resolv.conf"
+    local wifi_iface
+
+    note "Optimizing network settings..."
+
+    if ! command -v NetworkManager &>/dev/null; then
+        err "NetworkManager is not installed. Skipping network optimization."
+        return 1
+    fi
+
+    enable_service --now NetworkManager.service || return 1
+
+    sudo mkdir -p "$nm_conf_dir"
+
+    act "Disabling Wi-Fi power saving..."
+    if printf "[connection]\nwifi.powersave = 2\n" | sudo tee "$nm_conf_dir/wifi-powersave-off.conf" >/dev/null; then
+        ok "Wi-Fi power save disabled ($nm_conf_dir/wifi-powersave-off.conf)"
+    else
+        err "Failed to write $nm_conf_dir/wifi-powersave-off.conf"
+        return 1
+    fi
+
+    act "Enabling systemd-resolved DNS cache..."
+    if enable_service --now systemd-resolved.service && [[ -e "$resolved_stub" ]]; then
+        if sudo ln -sf "$resolved_stub" /etc/resolv.conf; then
+            ok "Linked /etc/resolv.conf to $resolved_stub"
+        else
+            err "Failed to symlink /etc/resolv.conf"
+            return 1
+        fi
+    else
+        err "systemd-resolved is unavailable or did not generate $resolved_stub"
+        return 1
+    fi
+
+    # act "Configuring NetworkManager global DNS (1.1.1.1, 8.8.8.8)..."
+    # if printf "[global-dns-domain-*]\nservers=1.1.1.1,8.8.8.8\n" | sudo tee "$nm_conf_dir/dns-servers.conf" >/dev/null; then
+    #     ok "Configured global DNS servers ($nm_conf_dir/dns-servers.conf)"
+    # else
+    #     err "Failed to write $nm_conf_dir/dns-servers.conf"
+    #     return 1
+    # fi
+
+    act "Restarting NetworkManager..."
+    if sudo systemctl restart NetworkManager.service; then
+        if command -v nm-online &>/dev/null; then
+            nm-online -q --timeout=15 || true
+        fi
+        ok "Network optimization applied"
+    else
+        err "Failed to restart NetworkManager"
+        return 1
+    fi
+
+    if command -v iw &>/dev/null; then
+        wifi_iface=$(iw dev 2>/dev/null | awk '$1=="Interface"{print $2; exit}')
+        if [[ -n "$wifi_iface" ]]; then
+            note "Wi-Fi ($wifi_iface): $(iw dev "$wifi_iface" get power_save 2>/dev/null || echo "status unavailable")"
+        fi
+    fi
+
+    if command -v resolvectl &>/dev/null; then
+        note "Active DNS ($(resolvectl dns 2>/dev/null | head -n 1 || echo "unavailable"))"
+    fi
+}
