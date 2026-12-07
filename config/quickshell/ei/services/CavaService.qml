@@ -14,13 +14,18 @@ Singleton {
         "[general]\n" +
         "bars = " + barCount + "\n" +
         "framerate = 30\n" +
+        "lower_cutoff_freq = 85\n" +
+        "higher_cutoff_freq = 10000\n" +
         "[input]\n" +
         "method = pipewire\n" +
         "[output]\n" +
         "method = raw\n" +
+        "channels = stereo\n" +
         "raw_target = /dev/stdout\n" +
         "data_format = ascii\n" +
-        "ascii_max_range = 100\n"
+        "ascii_max_range = 100\n" +
+        "[smoothing]\n" +
+        "monstercat = 1\n"
 
     Process {
         id: cavaProcess

@@ -2,18 +2,48 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../config"
 
 Singleton {
     id: root
 
-    readonly property bool locked: lockProcess.running
+    readonly property bool locked: lockProcess.running || syncProcess.running
     property string message: ""
     readonly property string configPath: Qt.resolvedUrl("../config/hyprlock.conf").toString().replace("file://", "")
+    readonly property string syncScriptPath: Qt.resolvedUrl("../scripts/sync_hyprlock.py").toString().replace("file://", "")
+
+    function colorHex(c) {
+        const s = String(c || "");
+        return s.startsWith("#") ? s.slice(0, 7) : "#050505";
+    }
+
+    function buildSyncCommand() {
+        return [
+            "python3",
+            root.syncScriptPath,
+            colorHex(ThemeService.background),
+            colorHex(ThemeService.surface),
+            colorHex(ThemeService.surfaceContainer),
+            colorHex(ThemeService.surfaceBright),
+            colorHex(ThemeService.primary),
+            colorHex(ThemeService.secondary),
+            colorHex(ThemeService.foreground),
+            colorHex(ThemeService.textDim),
+            colorHex(ThemeService.border)
+        ];
+    }
+
+    function syncColorsOnly() {
+        if (syncOnlyProcess.running) return;
+        syncOnlyProcess.command = buildSyncCommand();
+        syncOnlyProcess.running = true;
+    }
 
     function lock() {
-        if (lockProcess.running) return;
+        if (lockProcess.running || syncProcess.running) return;
         message = "";
-        lockProcess.running = true;
+        syncProcess.command = buildSyncCommand();
+        syncProcess.running = true;
     }
 
     function unlock() {
@@ -25,6 +55,17 @@ Singleton {
     function toggle() {
         if (locked) unlock();
         else lock();
+    }
+
+    Process {
+        id: syncOnlyProcess
+        running: false
+    }
+
+    Process {
+        id: syncProcess
+        running: false
+        onExited: lockProcess.running = true
     }
 
     Process {

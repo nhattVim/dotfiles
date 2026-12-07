@@ -11,13 +11,14 @@ Singleton {
     property string islandState: "windowTitle"
     property string dashboardPage: "dashboard"
     property string restoreWindowAddress: ""
+    property bool barVisible: true
 
     readonly property bool overlayOpen: activeOverlay !== ""
     readonly property bool islandOpen: islandState !== "windowTitle"
     readonly property bool focusSurfaceOpen: overlayOpen || islandOpen
 
     function normalizeOverlay(name) {
-        if (name === "launcher" || name === "clipboard" || name === "wallpaper") return name;
+        if (name === "launcher" || name === "clipboard" || name === "wallpaper" || name === "music" || name === "power") return name;
         return "";
     }
 
@@ -70,6 +71,7 @@ Singleton {
     }
 
     function openDashboard(page) {
+        if (!barVisible) barVisible = true;
         rememberFocus();
         activeOverlay = "";
         dashboardPage = normalizeDashboardPage(page);
@@ -85,19 +87,45 @@ Singleton {
         openDashboard(dashboardPage);
     }
 
+    function toggleMusic() {
+        toggleOverlay("music");
+    }
+
+    function setBarVisible(visible) {
+        const next = Boolean(visible);
+        if (barVisible === next) return;
+        barVisible = next;
+        if (!barVisible && islandState !== "windowTitle") {
+            closeIsland();
+        }
+    }
+
+    function toggleBar() {
+        setBarVisible(!barVisible);
+    }
+
     function openIsland(state) {
         if (state === "media") {
             openDashboard(dashboardPage);
             return;
         }
-        if (state !== "powerMenu" && state !== "batteryMenu") return;
+        if (state === "powerMenu") {
+            openOverlay("power");
+            return;
+        }
+        if (state !== "batteryMenu") return;
 
+        if (!barVisible) barVisible = true;
         rememberFocus();
         activeOverlay = "";
         islandState = state;
     }
 
     function toggleIsland(state) {
+        if (state === "powerMenu") {
+            toggleOverlay("power");
+            return;
+        }
         if (islandState === state) {
             closeIsland();
         } else {
@@ -110,13 +138,15 @@ Singleton {
             closeIsland();
         } else if (state === "media") {
             openDashboard(dashboardPage);
+        } else if (state === "powerMenu") {
+            openOverlay("power");
         } else {
             openIsland(state);
         }
     }
 
     function togglePowerMenu() {
-        toggleIsland("powerMenu");
+        toggleOverlay("power");
     }
 
     function closeIsland(restoreFocusAfter) {

@@ -414,3 +414,14 @@ hl.window_rule({
     size = { "(monitor_w * 0.30)", "(monitor_h * 0.30)" },
     move = { "(monitor_w - window_w - 20)", "(monitor_h - window_h - 20)" },
 })
+
+-- Power Menu Blur (disable compositor fade so lockscreen never freezes/flashes closing layer)
+hl.layer_rule({
+    name = "ei-power-menu-blur",
+    match = {
+        namespace = "^ei:powerMenu$",
+    },
+    blur = true,
+    ignore_alpha = 0.25,
+    no_anim = true,
+})

@@ -13,7 +13,10 @@ PillSurface {
 
     height: pillHeight
     width: height
-    onPressed: root.requestIslandState(root.islandState === "powerMenu" ? "windowTitle" : "powerMenu")
+    idleColor: OverlayService.activeOverlay === "power"
+        ? ThemeService.solidTint(ThemeService.danger, ThemeService.surface, 0.24)
+        : ThemeService.background
+    onPressed: OverlayService.togglePowerMenu()
 
     Text {
         anchors.centerIn: parent

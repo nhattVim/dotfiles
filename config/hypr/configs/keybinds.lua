@@ -27,6 +27,8 @@ local keymaps = {
     ei = {
         { M .. "+R", exec("qs kill -c ei; sleep 0.2; qs -c ei") },
         { M .. "+D", q("dashboard") },
+        { M .. "+S", q("music") },
+        { M .. "+B", q("toggleBar") },
         { M .. "+W", q("wallpaper") },
         { M .. "+V", q("clipboard") },
         { M .. "+ESCAPE", q("powerMenu") },

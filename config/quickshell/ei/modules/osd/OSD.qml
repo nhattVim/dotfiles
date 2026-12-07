@@ -134,7 +134,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 4
                         radius: 2
-                        color: Qt.rgba(ThemeService.foreground.r, ThemeService.foreground.g, ThemeService.foreground.b, 0.18)
+                        color: ThemeService.surfaceBright
 
                         Rectangle {
                             width: parent.width * root.osdValue

@@ -7,6 +7,8 @@ import "modules/clipboard"
 import "modules/osd"
 import "modules/frame"
 import "modules/wallpaper"
+import "modules/music"
+import "modules/power"
 import "modules/notifications"
 import "modules/tools"
 import "services"
@@ -96,6 +98,14 @@ ShellRoot {
     }
 
     WallpaperPicker {
+        screen: shellRoot.activeScreen
+    }
+
+    MusicWidget {
+        screen: shellRoot.activeScreen
+    }
+
+    PowerMenu {
         screen: shellRoot.activeScreen
     }
 

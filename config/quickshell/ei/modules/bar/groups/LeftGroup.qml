@@ -106,8 +106,7 @@ Row {
                     width: (modelData.end - modelData.start + 1) * workspacesPill.workspaceButtonSize
                     height: workspacesPill.workspaceButtonSize
                     radius: Math.max(0, workspacesPill.radius - workspacesTrack.padding)
-                    color: ThemeService.surfaceBright
-                    opacity: 0.62
+                    color: ThemeService.surfaceContainer
                     Behavior on x { NumberAnimation { duration: ThemeService.animDuration; easing.type: Easing.OutQuad } }
                     Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutQuint } }
                 }
@@ -125,7 +124,6 @@ Row {
                 height: workspacesPill.workspaceButtonSize - margin * 2
                 radius: WorkspaceService.isWorkspaceOccupied(WorkspaceService.activeWorkspaceId) ? Math.max(0, workspacesPill.radius - workspacesTrack.padding - margin) : height / 2
                 color: ThemeService.primary
-                opacity: 0.95
 
                 Behavior on idx1 { NumberAnimation { duration: ThemeService.animDuration / 3; easing.type: Easing.OutSine } }
                 Behavior on idx2 { NumberAnimation { duration: ThemeService.animDuration; easing.type: Easing.OutSine } }

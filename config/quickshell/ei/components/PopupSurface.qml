@@ -7,15 +7,16 @@ PopupWindow {
 
     default property alias content: contentLayer.data
 
-    property int popupPadding: 8
-    property int surfaceRadius: ThemeService.radiusMedium
+    property int popupPadding: 0
+    property int surfaceRadius: 4
     property color surfaceColor: ThemeService.background
-    property real surfaceOpacity: ThemeService.bgOpacityHigh
-    property color surfaceBorderColor: ThemeService.border
-    property real surfaceBorderOpacity: ThemeService.borderOpacity
-    property real popupOpacity: 0
-    property real popupScale: 0.94
-    property int closeDelay: ThemeService.animDuration + 50
+    property real surfaceOpacity: 1.0
+    property color surfaceBorderColor: Qt.rgba(1, 1, 1, 0.08)
+    property real surfaceBorderOpacity: 1.0
+    property real popupOpacity: 1.0
+    property real popupOffsetY: 0.0
+    property real popupScale: 1.0
+    property int closeDelay: 150
     property int surfaceTransformOrigin: Item.TopRight
 
     signal opening()
@@ -25,18 +26,25 @@ PopupWindow {
     grabFocus: true
     visible: false
 
+    Behavior on popupOpacity {
+        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    }
+    Behavior on popupOffsetY {
+        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: root.surfaceRadius
-        color: Qt.rgba(root.surfaceColor.r, root.surfaceColor.g, root.surfaceColor.b, root.surfaceOpacity)
-        border.width: 1
-        border.color: Qt.rgba(root.surfaceBorderColor.r, root.surfaceBorderColor.g, root.surfaceBorderColor.b, root.surfaceBorderOpacity)
+        color: root.surfaceColor
         opacity: root.popupOpacity
-        scale: root.popupScale
-        transformOrigin: root.surfaceTransformOrigin
+        border.width: 1
+        border.color: root.surfaceBorderColor
+        clip: true
 
-        Behavior on opacity { NumberAnimation { duration: ThemeService.animDuration; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: ThemeService.animDuration; easing.type: Easing.OutCubic } }
+        transform: Translate {
+            y: root.popupOffsetY
+        }
 
         Item {
             id: contentLayer
@@ -56,21 +64,21 @@ PopupWindow {
         closeTimer.stop();
         opening();
         if (!visible) {
-            popupOpacity = 0;
-            popupScale = 0.94;
+            popupOpacity = 0.0;
+            popupOffsetY = -6.0;
             visible = true;
         }
         Qt.callLater(() => {
-            popupOpacity = 1;
-            popupScale = 1;
+            popupOpacity = 1.0;
+            popupOffsetY = 0.0;
         });
     }
 
     function close() {
         if (!visible || closeTimer.running) return;
         closing();
-        popupOpacity = 0;
-        popupScale = 0.94;
+        popupOpacity = 0.0;
+        popupOffsetY = -6.0;
         closeTimer.restart();
     }
 

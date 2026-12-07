@@ -9,24 +9,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: ThemeService.radiusLarge
-        color: ThemeService.surface
+        radius: 22
+        color: ThemeService.background
         clip: true
-
-        Image {
-            anchors.fill: parent
-            source: root.backgroundSource
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
-            opacity: 0.16
-            visible: source !== ""
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.68)
-        }
     }
 
     Item {
@@ -188,9 +173,9 @@ Item {
         default property alias content: contentColumn.data
 
         radius: 18
-        color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, 0.86)
+        color: ThemeService.surface
         border.width: 1
-        border.color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, ThemeService.borderOpacity)
+        border.color: ThemeService.border
 
         Item {
             anchors.fill: parent
@@ -233,7 +218,7 @@ Item {
         property color accent: ThemeService.primary
 
         radius: 22
-        color: Qt.rgba(ThemeService.surfaceBright.r, ThemeService.surfaceBright.g, ThemeService.surfaceBright.b, 0.34)
+        color: ThemeService.surfaceContainer
 
         Text {
             anchors.left: parent.left
@@ -370,7 +355,7 @@ Item {
         property bool showProgress: true
 
         radius: 18
-        color: Qt.rgba(ThemeService.surfaceBright.r, ThemeService.surfaceBright.g, ThemeService.surfaceBright.b, 0.32)
+        color: ThemeService.surfaceContainer
 
         Text {
             anchors.left: parent.left

@@ -26,31 +26,14 @@ PanelFrame {
         return minutes + ":" + String(seconds).padStart(2, "0");
     }
 
-    Image {
-        anchors.fill: parent
-        source: root.mediaSource
-        fillMode: Image.PreserveAspectCrop
-        sourceSize.width: Math.max(1, width)
-        sourceSize.height: Math.max(1, height)
-        visible: root.mediaSource !== ""
-        asynchronous: true
-        mipmap: true
-        opacity: 0.42
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        color: ThemeService.background
-        opacity: 0.38
-    }
-
     Canvas {
         id: cavaBand
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: 22
-        width: 172
-        height: 122
+        anchors.topMargin: 8
+        width: parent.width
+        height: 152
+        antialiasing: true
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
@@ -58,39 +41,43 @@ PanelFrame {
 
             var values = CavaService.bars;
             var count = values.length;
-            var radius = 74;
+            var baseRadius = 68;
             var centerX = width / 2;
-            var centerY = 88;
-            var start = Math.PI * 1.11;
-            var end = Math.PI * 1.89;
+            // Align exactly with cover circle center (topMargin 44 + half height 61 = 105; 105 - 8 = 97)
+            var centerY = 97;
+            var start = Math.PI * 1.09;
+            var end = Math.PI * 1.91;
 
-            ctx.strokeStyle = Qt.rgba(ThemeService.foreground.r, ThemeService.foreground.g, ThemeService.foreground.b, 0.28);
-            ctx.lineWidth = 3;
+            // Subtle base track arc around the album cover
+            ctx.strokeStyle = ThemeService.surfaceBright;
+            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(centerX, centerY, radius, start, end, false);
+            ctx.arc(centerX, centerY, baseRadius, start, end, false);
             ctx.stroke();
 
             for (var i = 0; i < count; i++) {
                 var t = count <= 1 ? 0 : i / (count - 1);
                 var angle = start + (end - start) * t;
-                var level = root.isPlaying ? Math.max(0.04, values[i]) : 0.04;
-                var barLength = 7 + level * 28;
-                var inner = radius - barLength * 0.35;
-                var outer = radius + barLength * 0.65;
+                var raw = root.isPlaying ? (values[i] || 0) : 0;
+                var level = Math.max(0, Math.min(1, raw));
+
+                // Radiate strictly outward from the base ring so ticks never cross inward
+                var inner = baseRadius + 0.5;
+                var outer = baseRadius + 3.0 + level * 21.0;
                 var x1 = centerX + Math.cos(angle) * inner;
                 var y1 = centerY + Math.sin(angle) * inner;
                 var x2 = centerX + Math.cos(angle) * outer;
                 var y2 = centerY + Math.sin(angle) * outer;
 
-                ctx.globalAlpha = 0.46 + level * 0.54;
-                ctx.lineWidth = 3.5;
-                ctx.strokeStyle = ThemeService.primary;
+                ctx.lineWidth = 3.2;
+                ctx.strokeStyle = level <= 0.02
+                    ? ThemeService.surfaceBright
+                    : ThemeService.solidTint(ThemeService.primary, ThemeService.surfaceBright, Math.min(1, level / 0.16));
                 ctx.beginPath();
                 ctx.moveTo(x1, y1);
                 ctx.lineTo(x2, y2);
                 ctx.stroke();
             }
-            ctx.globalAlpha = 1;
         }
 
         Connections {

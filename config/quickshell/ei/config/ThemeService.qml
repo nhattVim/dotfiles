@@ -5,18 +5,20 @@ import Quickshell
 Singleton {
     id: root
 
-    // Palette: Sleek dark obsidian theme
+    // Palette: Solid dark obsidian theme (zero surface translucency)
     readonly property color defaultBackground: "#050505"
-    readonly property color defaultSurface: "#0c0d12"
-    readonly property color defaultSurfaceBright: "#1e2030"
+    readonly property color defaultSurface: "#0e1017"
+    readonly property color defaultSurfaceContainer: "#161925"
+    readonly property color defaultSurfaceBright: "#22273a"
     readonly property color defaultPrimary: "#bb9af7"
     readonly property color defaultSecondary: "#7aa2f7"
     readonly property color defaultForeground: "#a9b1d6"
-    readonly property color defaultTextDim: "#565f89"
-    readonly property color defaultBorder: "#bb9af7"
+    readonly property color defaultTextDim: "#636d9c"
+    readonly property color defaultBorder: "#24293d"
 
     property color background: defaultBackground
     property color surface: defaultSurface
+    property color surfaceContainer: defaultSurfaceContainer
     property color surfaceBright: defaultSurfaceBright
     
     property color primary: defaultPrimary // Accent from wallpaper when available
@@ -28,12 +30,24 @@ Singleton {
     property color foreground: defaultForeground // Light gray text
     property color textDim: defaultTextDim // Darker gray for muted text
     readonly property color textBright: "#ffffff" // Pure white for titles/emphasis
-    readonly property color scrimColor: "#66000000" // 40% black for overlay/scrim
+    readonly property color scrimColor: "transparent" // No translucent scrim
     
     property color border: defaultBorder
-    readonly property real borderOpacity: 0.15
-    readonly property real bgOpacity: 0.8
-    readonly property real bgOpacityHigh: 0.9
+    property color borderAccent: defaultPrimary
+    readonly property real borderOpacity: 1.0
+    readonly property real bgOpacity: 1.0
+    readonly property real bgOpacityHigh: 1.0
+
+    function solidTint(accent, base, amount) {
+        const t = clamp(amount, 0, 1);
+        const bg = base || surface;
+        return Qt.rgba(
+            bg.r + (accent.r - bg.r) * t,
+            bg.g + (accent.g - bg.g) * t,
+            bg.b + (accent.b - bg.b) * t,
+            1.0
+        );
+    }
 
     function clamp(value, min, max) {
         return Math.max(min, Math.min(max, value));
@@ -76,12 +90,14 @@ Singleton {
     function resetPalette() {
         background = defaultBackground;
         surface = defaultSurface;
+        surfaceContainer = defaultSurfaceContainer;
         surfaceBright = defaultSurfaceBright;
         primary = defaultPrimary;
         secondary = defaultSecondary;
         foreground = defaultForeground;
         textDim = defaultTextDim;
         border = defaultBorder;
+        borderAccent = defaultPrimary;
     }
 
     function applyAccentHex(hex) {
@@ -101,14 +117,16 @@ Singleton {
         const accentS = clamp(Math.max(hsl.s * 1.35, 0.52), 0.52, 0.76);
         const accentL = clamp(hsl.l + (hsl.l < 0.45 ? 0.25 : 0.02), 0.58, 0.70);
 
-        background = Qt.hsla(hue, 0.10, 0.035, 1);
-        surface = Qt.hsla(hue, 0.16, 0.06, 1);
-        surfaceBright = Qt.hsla(hue, 0.26, 0.155, 1);
+        background = Qt.hsla(hue, 0.12, 0.035, 1);
+        surface = Qt.hsla(hue, 0.18, 0.07, 1);
+        surfaceContainer = Qt.hsla(hue, 0.22, 0.11, 1);
+        surfaceBright = Qt.hsla(hue, 0.26, 0.165, 1);
         primary = Qt.hsla(hue, accentS, accentL, 1);
         secondary = Qt.hsla(normalizeHue(hue + 0.08), clamp(accentS * 0.86, 0.46, 0.66), clamp(accentL + 0.02, 0.60, 0.72), 1);
-        foreground = Qt.hsla(hue, 0.22, 0.78, 1);
-        textDim = Qt.hsla(hue, 0.22, 0.44, 1);
-        border = primary;
+        foreground = Qt.hsla(hue, 0.22, 0.80, 1);
+        textDim = Qt.hsla(hue, 0.20, 0.48, 1);
+        border = Qt.hsla(hue, 0.24, 0.19, 1);
+        borderAccent = primary;
         return true;
     }
     
@@ -139,7 +157,9 @@ Singleton {
     readonly property int islandCompactHeight: 48
     readonly property int islandMenuWidth: 360
     readonly property int islandMenuHeight: 160
-    readonly property int islandEarSize: 20
+    readonly property int islandEarSize: 12
+    readonly property int islandFootRadius: 30
+    readonly property int islandFootCollapsedRadius: 18
     
     // Launcher specific
     readonly property int launcherWidth: 440

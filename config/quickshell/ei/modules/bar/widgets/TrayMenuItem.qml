@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Widgets
 import "../../../services"
 import "../../../config"
+import "../../../components"
 
 Item {
     id: root
@@ -24,110 +25,163 @@ Item {
 
     signal clicked()
 
-    implicitWidth: 220
-    implicitHeight: isSeparator ? 10 : 34
+    implicitWidth: 236
+    implicitHeight: isSeparator ? 1 : 38
 
     Rectangle {
-        anchors.fill: parent
-        radius: ThemeService.radiusSmall
-        color: !root.isSeparator && menuMouse.containsMouse ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.18) : "transparent"
-    }
-
-    Rectangle {
-        visible: root.isSeparator
-        anchors.centerIn: parent
-        width: parent.width - 18
-        height: 1
-        color: ThemeService.surfaceBright
-        opacity: 0.8
-    }
-
-    Row {
         visible: !root.isSeparator
         anchors.fill: parent
-        anchors.leftMargin: 9 + root.depth * 14
-        anchors.rightMargin: 9
-        spacing: ThemeService.spacingSmall
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
+        anchors.topMargin: 2
+        anchors.bottomMargin: 2
+        topLeftRadius: 0
+        bottomLeftRadius: 0
+        topRightRadius: 2
+        bottomRightRadius: 2
+        color: menuMouse.pressed ? "#18181C" : (menuMouse.containsMouse ? "#111114" : "transparent")
 
-        Item {
-            width: root.buttonType > 0 ? 16 : 0
+        Behavior on color {
+            ColorAnimation { duration: 115; easing.type: Easing.OutCubic }
+        }
+
+        // Full-height 2px Left Accent Bar flush with left edge of highlight block
+        Rectangle {
+            id: leftAccentBar
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: 2
             height: parent.height
-            visible: root.buttonType > 0
-
-            Rectangle {
-                visible: root.buttonType === 1
-                anchors.centerIn: parent
-                width: 14
-                height: 14
-                radius: 3
-                color: root.checkState === Qt.Unchecked ? "transparent" : ThemeService.primary
-                border.width: 1
-                border.color: root.checkState === Qt.Unchecked ? ThemeService.textDim : ThemeService.primary
-
-                Text {
-                    anchors.centerIn: parent
-                    visible: root.checkState !== Qt.Unchecked
-                    text: root.checkState === Qt.PartiallyChecked ? "-" : "✓"
-                    color: ThemeService.background
-                    font.pixelSize: 10
-                    font.bold: true
+            color: ThemeService.primary
+            opacity: menuMouse.containsMouse ? 1.0 : 0.0
+            transform: Scale {
+                origin.x: leftAccentBar.width / 2
+                origin.y: leftAccentBar.height / 2
+                yScale: menuMouse.containsMouse ? 1.0 : 0.0
+                Behavior on yScale {
+                    NumberAnimation { duration: 140; easing.type: Easing.OutQuint }
                 }
             }
 
-            Rectangle {
-                visible: root.buttonType === 2
-                anchors.centerIn: parent
-                width: 14
-                height: 14
-                radius: 7
-                color: "transparent"
-                border.width: 1
-                border.color: root.checkState === Qt.Checked ? ThemeService.primary : ThemeService.textDim
+            Behavior on opacity {
+                NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+            }
+        }
+    }
+
+    // 1px Hairline separator when item is separator
+    Hairline {
+        visible: root.isSeparator
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+    }
+
+    // Row content with 3px subtle horizontal nudge on hover
+    Item {
+        visible: !root.isSeparator
+        anchors.fill: parent
+        anchors.leftMargin: 20 + root.depth * 14
+        anchors.rightMargin: 16
+
+        Row {
+            y: 0
+            x: menuMouse.containsMouse ? 3 : 0
+            width: parent.width - 3
+            height: parent.height
+            spacing: 10
+
+            Behavior on x {
+                NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+            }
+
+            Item {
+                width: root.buttonType > 0 ? 14 : 0
+                height: parent.height
+                visible: root.buttonType > 0
 
                 Rectangle {
-                    visible: root.checkState === Qt.Checked
+                    visible: root.buttonType === 1
                     anchors.centerIn: parent
-                    width: 7
-                    height: 7
-                    radius: 4
-                    color: ThemeService.primary
+                    width: 12
+                    height: 12
+                    radius: 2
+                    color: root.checkState === Qt.Unchecked ? "transparent" : ThemeService.primary
+                    border.width: 1
+                    border.color: root.checkState === Qt.Unchecked ? "#787880" : ThemeService.primary
+
+                    Text {
+                        anchors.centerIn: parent
+                        visible: root.checkState !== Qt.Unchecked
+                        text: root.checkState === Qt.PartiallyChecked ? "-" : "✓"
+                        color: ThemeService.background
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    visible: root.buttonType === 2
+                    anchors.centerIn: parent
+                    width: 12
+                    height: 12
+                    radius: 6
+                    color: "transparent"
+                    border.width: 1
+                    border.color: root.checkState === Qt.Checked ? ThemeService.primary : "#787880"
+
+                    Rectangle {
+                        visible: root.checkState === Qt.Checked
+                        anchors.centerIn: parent
+                        width: 6
+                        height: 6
+                        radius: 3
+                        color: ThemeService.primary
+                    }
                 }
             }
-        }
 
-        IconImage {
-            visible: root.iconSource !== "" && root.buttonType === 0
-            anchors.verticalCenter: parent.verticalCenter
-            width: visible ? 16 : 0
-            height: 16
-            smooth: true
-            source: {
-                if (root.iconSource === "") return "";
-                if (root.iconSource.includes("/") || root.iconSource.includes(".")) return root.iconSource;
-                return Quickshell.iconPath(root.iconSource, "image-missing");
+            IconImage {
+                visible: root.iconSource !== "" && root.buttonType === 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: visible ? 14 : 0
+                height: 14
+                smooth: true
+                source: {
+                    if (root.iconSource === "") return "";
+                    if (root.iconSource.includes("/") || root.iconSource.includes(".")) return root.iconSource;
+                    return Quickshell.iconPath(root.iconSource, "image-missing");
+                }
             }
-        }
 
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - x - chevron.width
-            text: root.cleanText
-            color: menuMouse.containsMouse ? ThemeService.textBright : ThemeService.foreground
-            font.family: ThemeService.fontName
-            font.pixelSize: 12
-            elide: Text.ElideRight
-            verticalAlignment: Text.AlignVCenter
-        }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - x - chevron.width
+                text: root.cleanText
+                color: menuMouse.containsMouse ? "#EAEAEA" : (root.expanded ? "#EAEAEA" : "#C8C8D0")
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 12
+                font.weight: menuMouse.containsMouse ? Font.DemiBold : Font.Medium
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
 
-        Text {
-            id: chevron
-            visible: root.hasSubmenu
-            anchors.verticalCenter: parent.verticalCenter
-            width: visible ? 14 : 0
-            text: root.expanded ? "▾" : "▸"
-            color: ThemeService.textDim
-            font.pixelSize: 12
-            horizontalAlignment: Text.AlignRight
+                Behavior on color {
+                    ColorAnimation { duration: 115; easing.type: Easing.OutCubic }
+                }
+            }
+
+            Text {
+                id: chevron
+                visible: root.hasSubmenu
+                anchors.verticalCenter: parent.verticalCenter
+                width: visible ? 14 : 0
+                text: root.expanded ? "▾" : "▸"
+                color: menuMouse.containsMouse ? ThemeService.primary : "#787880"
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 11
+                horizontalAlignment: Text.AlignRight
+            }
         }
     }
 
@@ -136,7 +190,7 @@ Item {
         anchors.fill: parent
         enabled: !root.isSeparator
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: root.isSeparator ? Qt.ArrowCursor : Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 }

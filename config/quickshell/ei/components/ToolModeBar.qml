@@ -13,15 +13,15 @@ Rectangle {
     property int buttonSize: 40
     property int iconPixelSize: 18
     property int rowSpacing: 8
-    property real surfaceOpacity: 0.94
+    property real surfaceOpacity: 1.0
     property Component prefixContent: null
 
     signal modeSelected(string mode)
 
     height: 56
     radius: height / 2
-    color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, surfaceOpacity)
-    border.color: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.14)
+    color: ThemeService.surface
+    border.color: ThemeService.border
     border.width: 1
     z: 10
 

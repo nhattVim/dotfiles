@@ -8,8 +8,8 @@ Rectangle {
 
     radius: 16
     color: ThemeService.surface
-    border.width: 2
-    border.color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, ThemeService.borderOpacity)
+    border.width: 1
+    border.color: ThemeService.border
     clip: true
 
     Item {

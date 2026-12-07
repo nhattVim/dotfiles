@@ -28,6 +28,14 @@ Item {
             OverlayService.toggleDashboard();
         }
 
+        function music(): void {
+            OverlayService.toggleMusic();
+        }
+
+        function toggleBar(): void {
+            OverlayService.toggleBar();
+        }
+
         function powerMenu(): void {
             OverlayService.togglePowerMenu();
         }

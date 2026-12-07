@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../../../services"
 import "../../../config"
 
@@ -15,7 +16,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 28
+        radius: 24
         color: ThemeService.background
     }
 
@@ -62,6 +63,15 @@ Item {
         icon: "󰒓"
         accent: root.accent
         selected: hovered
-        onClicked: root.requestClose()
+        onClicked: {
+            OverlayService.closeIsland(false);
+            Quickshell.execDetached([
+                "kitty",
+                "--directory",
+                Quickshell.env("HOME") + "/.config/hypr",
+                "nvim",
+                Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"
+            ]);
+        }
     }
 }

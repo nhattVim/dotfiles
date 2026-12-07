@@ -9,15 +9,19 @@ Rectangle {
     property string icon: "󰍉"
     property string placeholder: ""
     property string iconFont: ThemeService.iconFont
+    property string fontFamily: ThemeService.fontName
     property int iconPixelSize: 16
     property int inputPixelSize: 13
     property int horizontalPadding: 14
     property int fieldSpacing: 10
+    property int borderWidth: 1
     property color fieldColor: ThemeService.surface
-    property color focusedBorderColor: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.75)
-    property color idleBorderColor: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.16)
+    property color focusedBorderColor: ThemeService.primary
+    property color idleBorderColor: ThemeService.border
     property color focusedIconColor: ThemeService.primary
     property color idleIconColor: ThemeService.textDim
+    property color inputTextColor: ThemeService.foreground
+    property color placeholderColor: ThemeService.textDim
     property bool iconTracksFocus: true
 
     signal keyPressed(var event)
@@ -26,9 +30,9 @@ Rectangle {
         input.forceActiveFocus();
     }
 
-    radius: ThemeService.radiusSmall
+    radius: borderWidth > 0 ? ThemeService.radiusSmall : 0
     color: fieldColor
-    border.width: 1
+    border.width: borderWidth
     border.color: input.activeFocus ? focusedBorderColor : idleBorderColor
 
     Row {
@@ -38,6 +42,7 @@ Rectangle {
         spacing: root.fieldSpacing
 
         Text {
+            visible: root.icon !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.icon
             color: root.iconTracksFocus
@@ -51,10 +56,10 @@ Rectangle {
             id: input
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x
-            color: ThemeService.foreground
+            color: root.inputTextColor
             selectionColor: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.35)
-            selectedTextColor: ThemeService.textBright
-            font.family: ThemeService.fontName
+            selectedTextColor: "#FFFFFF"
+            font.family: root.fontFamily
             font.pixelSize: root.inputPixelSize
             selectByMouse: true
             clip: true
@@ -63,8 +68,8 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
                 text: root.placeholder
-                color: ThemeService.textDim
-                font.family: ThemeService.fontName
+                color: root.placeholderColor
+                font.family: root.fontFamily
                 font.pixelSize: root.inputPixelSize
                 visible: parent.text.length === 0
                 elide: Text.ElideRight

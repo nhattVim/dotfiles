@@ -43,7 +43,7 @@ Item {
         anchors.top: parent.top
         clip: true
         rectColor: ThemeService.background
-        rectOpacity: ThemeService.bgOpacityHigh
+        rectOpacity: 1.0
         borderOpacityValue: 0.0
         
         property bool isHovered: false
@@ -71,8 +71,8 @@ Item {
         
         topLeftRadiusVal: 0
         topRightRadiusVal: 0
-        bottomLeftRadiusVal: (root.islandState === "media" || root.islandState === "powerMenu" || root.islandState === "batteryMenu") ? ThemeService.radiusLarge : ThemeService.radius
-        bottomRightRadiusVal: (root.islandState === "media" || root.islandState === "powerMenu" || root.islandState === "batteryMenu") ? ThemeService.radiusLarge : ThemeService.radius
+        bottomLeftRadiusVal: (root.islandState === "media" || root.islandState === "powerMenu" || root.islandState === "batteryMenu") ? ThemeService.islandFootRadius : ThemeService.islandFootCollapsedRadius
+        bottomRightRadiusVal: (root.islandState === "media" || root.islandState === "powerMenu" || root.islandState === "batteryMenu") ? ThemeService.islandFootRadius : ThemeService.islandFootCollapsedRadius
         
         Behavior on width { NumberAnimation { duration: ThemeService.animDuration + 100; easing.type: Easing.OutExpo } }
         Behavior on height { NumberAnimation { duration: ThemeService.animDuration + 100; easing.type: Easing.OutExpo } }
@@ -107,7 +107,6 @@ Item {
                             text: ""
                             font.pixelSize: 16
                             color: dashToggleMouse.containsMouse ? ThemeService.primary : ThemeService.foreground
-                            opacity: dashToggleMouse.containsMouse ? 1.0 : 0.8
                             Behavior on color { ColorAnimation { duration: 150 } }
                         }
                         MouseArea {
@@ -119,17 +118,18 @@ Item {
                         }
                     }
 
-                    Rectangle { width: 2; height: 18; radius: 1; color: ThemeService.foreground; opacity: 0.2; anchors.verticalCenter: parent.verticalCenter }
+                    Rectangle { width: 2; height: 18; radius: 1; color: ThemeService.surfaceBright; anchors.verticalCenter: parent.verticalCenter }
 
                     StyledRect {
                         id: titleFrame
                         width: parent.width - (dashToggleItem.width + notifIndicatorItem.width + (parent.spacing * 2) + 4 + 16)
-                        height: parent.height - 4
+                        height: parent.height - 6
                         radius: height / 2
                         anchors.verticalCenter: parent.verticalCenter
-                        rectColor: ThemeService.surfaceBright
-                        rectOpacity: 0.6 
-                        borderOpacityValue: 0.15
+                        rectColor: ThemeService.surfaceContainer
+                        rectOpacity: 1.0
+                        borderColor: ThemeService.border
+                        borderOpacityValue: 1.0
                         Text {
                             anchors.centerIn: parent
                             text: root.islandState === "windowTitle" ? (WindowService.activeWindowTitle || "Desktop") : ""
@@ -138,11 +138,42 @@ Item {
                         }
                     }
 
-                    Rectangle { width: 2; height: 18; radius: 1; color: ThemeService.foreground; opacity: 0.2; anchors.verticalCenter: parent.verticalCenter }
+                    Rectangle { width: 2; height: 18; radius: 1; color: ThemeService.surfaceBright; anchors.verticalCenter: parent.verticalCenter }
 
                     Item {
-                        id: notifIndicatorItem; width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
-                        Text { anchors.centerIn: parent; text: "󰂚"; font.pixelSize: 16; color: ThemeService.foreground; opacity: 0.8 }
+                        id: notifIndicatorItem
+                        width: 32
+                        height: 32
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: NotificationService.silent ? "󰂛" : "󰂚"
+                            font.pixelSize: 16
+                            color: notifMouse.containsMouse
+                                ? ThemeService.primary
+                                : (NotificationService.count > 0 ? ThemeService.warning : ThemeService.foreground)
+                        }
+
+                        Rectangle {
+                            visible: NotificationService.count > 0
+                            width: 7
+                            height: 7
+                            radius: 4
+                            color: ThemeService.danger
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.rightMargin: 5
+                            anchors.topMargin: 5
+                        }
+
+                        MouseArea {
+                            id: notifMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: OverlayService.openDashboard("dashboard")
+                        }
                     }
                 }
             }

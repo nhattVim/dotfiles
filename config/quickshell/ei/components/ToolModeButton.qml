@@ -16,7 +16,7 @@ Rectangle {
     width: 40
     height: 40
     radius: width / 2
-    color: active ? Qt.rgba(activeColor.r, activeColor.g, activeColor.b, 0.75) : "transparent"
+    color: active ? ThemeService.solidTint(activeColor, ThemeService.surface, 0.32) : "transparent"
 
     Text {
         anchors.centerIn: parent

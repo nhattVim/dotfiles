@@ -6,7 +6,9 @@ StyledRect {
 
     default property alias content: contentLayer.data
 
-    property real idleOpacity: ThemeService.bgOpacity
+    property color idleColor: ThemeService.background
+    property color hoverColor: ThemeService.surfaceContainer
+    property real idleOpacity: 1.0
     property real hoverOpacity: 1.0
     property bool hoverEnabled: true
     property int cursorShape: Qt.PointingHandCursor
@@ -15,9 +17,10 @@ StyledRect {
     signal pressed(var event)
 
     radius: height / 2
-    rectColor: ThemeService.background
-    rectOpacity: pillMouse.containsMouse ? hoverOpacity : idleOpacity
-    borderOpacityValue: 0.0
+    rectColor: pillMouse.containsMouse ? hoverColor : idleColor
+    rectOpacity: 1.0
+    borderColor: pillMouse.containsMouse ? ThemeService.border : "transparent"
+    borderOpacityValue: 1.0
 
     Item {
         id: contentLayer

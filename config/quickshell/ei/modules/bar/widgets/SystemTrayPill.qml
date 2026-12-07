@@ -68,9 +68,8 @@ StyledRect {
                 PopupSurface {
                     id: trayPopup
 
-                    property int popupWidth: 240
+                    property int popupWidth: 236
                     property int popupMaxHeight: 420
-                    property int popupPadding: 8
 
                     anchor.item: trayDelegate
                     anchor.rect.x: trayDelegate.width - implicitWidth
@@ -78,8 +77,9 @@ StyledRect {
                     anchor.rect.width: 0
                     anchor.rect.height: 0
 
+                    popupPadding: 0
                     implicitWidth: popupWidth
-                    implicitHeight: Math.min(menuColumn.implicitHeight + popupPadding * 2, popupMaxHeight)
+                    implicitHeight: Math.min(menuColumn.implicitHeight, popupMaxHeight)
 
                     onOpening: {
                         OverlayService.closeIsland(false);
@@ -96,11 +96,12 @@ StyledRect {
                         contentWidth: width
                         contentHeight: menuColumn.implicitHeight
                         clip: true
+                        boundsBehavior: Flickable.StopAtBounds
 
                         Column {
                             id: menuColumn
                             width: parent.width
-                            spacing: 2
+                            spacing: 0
 
                             Repeater {
                                 model: menuOpener.children ? menuOpener.children.values : []
@@ -108,7 +109,7 @@ StyledRect {
                                 Column {
                                     required property var modelData
                                     width: menuColumn.width
-                                    spacing: 2
+                                    spacing: 0
                                     property bool submenuExpanded: false
 
                                     TrayMenuItem {
@@ -135,7 +136,7 @@ StyledRect {
                                     Column {
                                         visible: parent.submenuExpanded && modelData.hasChildren
                                         width: parent.width
-                                        spacing: 2
+                                        spacing: 0
 
                                         QsMenuOpener {
                                             id: subMenuOpener

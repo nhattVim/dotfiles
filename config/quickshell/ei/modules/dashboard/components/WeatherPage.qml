@@ -9,24 +9,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: ThemeService.radiusLarge
-        color: ThemeService.surface
+        radius: 22
+        color: ThemeService.background
         clip: true
-
-        Image {
-            anchors.fill: parent
-            source: root.backgroundSource
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
-            opacity: 0.2
-            visible: source !== ""
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.62)
-        }
     }
 
     Item {
@@ -40,10 +25,10 @@ Item {
                 bottom: parent.bottom
             }
             width: 300
-            radius: 24
-            color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, 0.86)
+            radius: 20
+            color: ThemeService.surface
             border.width: 1
-            border.color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, ThemeService.borderOpacity)
+            border.color: ThemeService.border
 
             Flickable {
                 anchors.fill: parent
@@ -139,10 +124,10 @@ Item {
                 top: parent.top
                 bottom: parent.bottom
             }
-            radius: 24
-            color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, 0.86)
+            radius: 20
+            color: ThemeService.surface
             border.width: 1
-            border.color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, ThemeService.borderOpacity)
+            border.color: ThemeService.border
 
             Flickable {
                 id: detailScroll
@@ -211,7 +196,7 @@ Item {
                                 width: (forecastFlow.width - forecastFlow.spacing * 3) / 4
                                 height: 86
                                 radius: 18
-                                color: Qt.rgba(ThemeService.surfaceBright.r, ThemeService.surfaceBright.g, ThemeService.surfaceBright.b, index === 0 ? 0.54 : 0.34)
+                                color: index === 0 ? ThemeService.surfaceBright : ThemeService.surfaceContainer
 
                                 Row {
                                     anchors.fill: parent
@@ -321,7 +306,7 @@ Item {
         property string value: ""
 
         radius: 18
-        color: Qt.rgba(ThemeService.surfaceBright.r, ThemeService.surfaceBright.g, ThemeService.surfaceBright.b, 0.34)
+        color: ThemeService.surfaceContainer
 
         Row {
             anchors.centerIn: parent

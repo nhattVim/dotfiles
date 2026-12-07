@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "../../services"
@@ -27,6 +28,8 @@ PanelWindow {
     property string searchText: ""
     property var results: ClipboardService.search(searchText)
     property int selectedIndex: 0
+    property real openOpacity: 1.0
+    property real openOffsetY: 0.0
 
     onVisibleChanged: {
         if (visible) {
@@ -34,39 +37,87 @@ PanelWindow {
             searchInput.text = "";
             selectedIndex = 0;
             ClipboardService.refresh();
-            searchInput.forceInputFocus();
+            openOpacity = 0.0;
+            openOffsetY = -6.0;
+            Qt.callLater(() => {
+                openOpacity = 1.0;
+                openOffsetY = 0.0;
+                searchInput.forceInputFocus();
+            });
+        }
+    }
+
+    function copySelected() {
+        if (selectedIndex >= 0 && selectedIndex < results.length) {
+            ClipboardService.copyEntry(results[selectedIndex].line);
+            OverlayService.closeOverlay("clipboard");
+        }
+    }
+
+    function deleteSelected() {
+        if (selectedIndex >= 0 && selectedIndex < results.length) {
+            ClipboardService.deleteEntry(results[selectedIndex].line);
+            selectedIndex = Math.max(0, Math.min(selectedIndex, results.length - 2));
         }
     }
 
     ClickOutsideArea {
         anchors.fill: parent
-        fillColor: ThemeService.scrimColor
+        fillColor: "transparent"
         onClicked: OverlayService.closeOverlay("clipboard")
     }
 
-    OverlayCard {
+    Behavior on openOpacity {
+        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    }
+    Behavior on openOffsetY {
+        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    }
+
+    SolidBlock {
         id: clipboardCard
         width: 580
-        height: 450
+        height: 452
         anchors.centerIn: parent
-        rectColor: ThemeService.background
-        rectOpacity: ThemeService.bgOpacityHigh
-        borderOpacityValue: ThemeService.borderOpacity
+        bgColor: ThemeService.background
+        cornerRadius: 4
+        allBorders: false
+        opacity: root.openOpacity
 
-        Column {
+        transform: Translate {
+            y: root.openOffsetY
+        }
+
+        MouseArea {
             anchors.fill: parent
-            anchors.margins: 14
-            spacing: 10
+            onClicked: {}
+        }
 
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            // Top Integrated Search Input Strip (no 4-sided box)
             SearchField {
                 id: searchInput
-                width: parent.width
-                height: 42
-                radius: 14
-                fieldColor: ThemeService.surface
-                horizontalPadding: 15
-                fieldSpacing: 11
-                placeholder: "Search clipboard history"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
+                Layout.minimumHeight: 48
+                Layout.maximumHeight: 48
+                Layout.fillHeight: false
+                borderWidth: 0
+                fieldColor: "transparent"
+                fontFamily: "JetBrainsMono Nerd Font"
+                inputPixelSize: 13
+                inputTextColor: "#EAEAEA"
+                placeholderColor: "#787880"
+                iconFont: ThemeService.iconFont
+                iconPixelSize: 14
+                focusedIconColor: ThemeService.primary
+                idleIconColor: "#787880"
+                horizontalPadding: 20
+                fieldSpacing: 12
+                placeholder: "Search clipboard history..."
 
                 onTextChanged: {
                     root.searchText = text;
@@ -78,7 +129,7 @@ PanelWindow {
                     if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))) {
                         root.selectedIndex = NavigationService.nextIndex(root.selectedIndex, count);
                         event.accepted = true;
-                    } else if (event.key === Qt.Key_Up || (event.key === Qt.Key_Backtab) || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
+                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
                         root.selectedIndex = NavigationService.previousIndex(root.selectedIndex, count);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
@@ -98,169 +149,63 @@ PanelWindow {
                 }
             }
 
-            ListView {
-                id: clipboardList
-                width: parent.width
-                height: parent.height - 80
+            // Clipboard Entries List
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 clip: true
-                spacing: 6
-                model: root.results
-                currentIndex: root.selectedIndex
-                boundsBehavior: Flickable.StopAtBounds
 
-                delegate: Rectangle {
-                    required property int index
-                    required property var modelData
+                ListView {
+                    id: clipboardList
+                    anchors.fill: parent
+                    topMargin: 6
+                    bottomMargin: 6
+                    clip: true
+                    spacing: 0
+                    model: root.results
+                    currentIndex: root.selectedIndex
+                    boundsBehavior: Flickable.StopAtBounds
+                    visible: root.results.length > 0
+                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-                    width: clipboardList.width
-                    height: 50
-                    radius: 13
-                    color: index === root.selectedIndex
-                        ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.15)
-                        : itemMouse.containsMouse
-                            ? Qt.rgba(ThemeService.surfaceBright.r, ThemeService.surfaceBright.g, ThemeService.surfaceBright.b, 0.52)
-                            : ThemeService.surface
+                    delegate: MinimalMenuItem {
+                        required property int index
+                        required property var modelData
 
-                    border.width: 1
-                    border.color: index === root.selectedIndex
-                        ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.7)
-                        : Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.1)
+                        width: clipboardList.width
+                        text: modelData.preview
+                        trailingText: String(index + 1).padStart(2, "0")
+                        active: index === root.selectedIndex
+                        showTopDivider: false
+                        elevatedColor: "#151515"
+                        pressedColor: "#1C1C1C"
+                        accentColor: ThemeService.primary
+                        fontPixelSize: 13
+                        horizontalPadding: 22
+                        verticalPadding: 16
 
-                    MouseArea {
-                        id: itemMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: root.selectedIndex = index
+                        onHovered: root.selectedIndex = index
                         onClicked: {
                             ClipboardService.copyEntry(modelData.line);
                             OverlayService.closeOverlay("clipboard");
                         }
                     }
+                }
 
-                    Row {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 10
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 8
+                    visible: !ClipboardService.loading && root.results.length === 0
 
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 28
-                            height: 28
-                            radius: 10
-                            color: index === root.selectedIndex
-                                ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.2)
-                                : Qt.rgba(ThemeService.surfaceBright.r, ThemeService.surfaceBright.g, ThemeService.surfaceBright.b, 0.55)
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: index + 1
-                                color: index === root.selectedIndex ? ThemeService.primary : ThemeService.textDim
-                                font.family: ThemeService.fontName
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                            }
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 68
-                            text: modelData.preview
-                            color: index === root.selectedIndex ? ThemeService.textBright : ThemeService.foreground
-                            font.family: ThemeService.fontName
-                            font.pixelSize: 13
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "󰆏"
-                            color: index === root.selectedIndex ? ThemeService.primary : ThemeService.textDim
-                            font.family: ThemeService.iconFont
-                            font.pixelSize: 15
-                            opacity: index === root.selectedIndex || itemMouse.containsMouse ? 1 : 0
-                        }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: ClipboardService.error !== "" ? ClipboardService.error : "Clipboard history is empty"
+                        color: ClipboardService.error !== "" ? ThemeService.danger : "#787880"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 12
                     }
                 }
-
-                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
             }
-
-            Row {
-                width: parent.width
-                height: 16
-                spacing: 10
-
-                Text {
-                    text: root.results.length + " item" + (root.results.length === 1 ? "" : "s")
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                }
-
-                Text {
-                    text: "Enter copy"
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                }
-
-                Text {
-                    text: "Delete remove"
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                }
-
-                Text {
-                    text: "Shift+Delete clear all"
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                }
-            }
-        }
-
-        Item {
-            anchors.fill: parent
-            visible: !ClipboardService.loading && root.results.length === 0
-
-            Column {
-                anchors.centerIn: parent
-                spacing: 10
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: ClipboardService.error !== "" ? "󰅚" : "󰅇"
-                    color: ClipboardService.error !== "" ? ThemeService.danger : ThemeService.textDim
-                    font.family: ThemeService.iconFont
-                    font.pixelSize: 34
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: ClipboardService.error !== "" ? ClipboardService.error : "Clipboard history is empty"
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 13
-                }
-            }
-        }
-    }
-
-    function copySelected() {
-        if (selectedIndex >= 0 && selectedIndex < results.length) {
-            ClipboardService.copyEntry(results[selectedIndex].line);
-            OverlayService.closeOverlay("clipboard");
-        }
-    }
-
-    function deleteSelected() {
-        if (selectedIndex >= 0 && selectedIndex < results.length) {
-            ClipboardService.deleteEntry(results[selectedIndex].line);
-            selectedIndex = Math.max(0, Math.min(selectedIndex, results.length - 2));
         }
     }
 }

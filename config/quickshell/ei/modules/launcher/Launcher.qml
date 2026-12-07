@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -16,7 +17,6 @@ PanelWindow {
         right: true
     }
 
-    // Layer shell settings
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
@@ -26,46 +26,85 @@ PanelWindow {
     color: "transparent"
     visible: OverlayService.activeOverlay === "launcher"
 
+    property string searchText: ""
+    property var results: LauncherService.search(searchText)
+    property int selectedIndex: 0
+    property real openOpacity: 1.0
+    property real openOffsetY: 0.0
+
     onVisibleChanged: {
         if (visible) {
             searchText = "";
             searchInputText.text = "";
-            searchInputText.forceInputFocus();
+            selectedIndex = 0;
+            openOpacity = 0.0;
+            openOffsetY = -6.0;
+            Qt.callLater(() => {
+                openOpacity = 1.0;
+                openOffsetY = 0.0;
+                searchInputText.forceInputFocus();
+            });
         }
     }
 
     ClickOutsideArea {
         anchors.fill: parent
+        fillColor: "transparent"
         onClicked: OverlayService.closeOverlay("launcher")
     }
 
-    // Centered glassmorphic launcher card
-    OverlayCard {
+    Behavior on openOpacity {
+        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    }
+    Behavior on openOffsetY {
+        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    }
+
+    SolidBlock {
         id: launcherCard
-        width: ThemeService.launcherWidth
-        height: ThemeService.launcherHeight
+        width: 420
+        height: 492
         anchors.centerIn: parent
+        bgColor: ThemeService.background
+        cornerRadius: 4
+        allBorders: false
+        opacity: launcherWindow.openOpacity
 
-        // Inner layout
-        Column {
+        transform: Translate {
+            y: launcherWindow.openOffsetY
+        }
+
+        // Prevent clicks inside card from hitting ClickOutsideArea
+        MouseArea {
             anchors.fill: parent
-            anchors.margins: ThemeService.spacingLarge
-            spacing: ThemeService.spacingLarge
+            onClicked: {}
+        }
 
-            // --- SEARCH BOX ---
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            // Top Integrated Search Input Strip (no 4-sided box)
             SearchField {
                 id: searchInputText
-                width: parent.width
-                height: ThemeService.launcherSearchHeight
-                radius: ThemeService.radiusSmall
-                fieldColor: ThemeService.surfaceBright
-                focusedBorderColor: ThemeService.primary
-                idleBorderColor: ThemeService.primary
-                icon: " "
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
+                Layout.minimumHeight: 48
+                Layout.maximumHeight: 48
+                Layout.fillHeight: false
+                borderWidth: 0
+                fieldColor: "transparent"
+                fontFamily: "JetBrainsMono Nerd Font"
+                inputPixelSize: 13
+                inputTextColor: "#EAEAEA"
+                placeholderColor: "#787880"
+                icon: ""
                 iconFont: ThemeService.iconFont
-                iconTracksFocus: false
-                horizontalPadding: ThemeService.radiusMedium
-                fieldSpacing: ThemeService.spacingMedium
+                iconPixelSize: 14
+                focusedIconColor: ThemeService.primary
+                idleIconColor: "#787880"
+                horizontalPadding: 20
+                fieldSpacing: 12
                 placeholder: "Search applications..."
 
                 onTextChanged: {
@@ -74,11 +113,11 @@ PanelWindow {
                 }
 
                 onKeyPressed: event => {
-                    let resultsCount = resultsListView.count;
+                    const resultsCount = resultsListView.count;
                     if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))) {
                         launcherWindow.selectedIndex = NavigationService.nextIndex(launcherWindow.selectedIndex, resultsCount);
                         event.accepted = true;
-                    } else if (event.key === Qt.Key_Up || (event.key === Qt.Key_Backtab) || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
+                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
                         launcherWindow.selectedIndex = NavigationService.previousIndex(launcherWindow.selectedIndex, resultsCount);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
@@ -94,103 +133,163 @@ PanelWindow {
                 }
             }
 
-            // --- SEPARATOR ---
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.1)
-            }
-
-            // --- RESULTS LIST ---
-            ListView {
-                id: resultsListView
-                width: parent.width
-                height: ThemeService.launcherListHeight // Exactly 6 items
-                model: launcherWindow.results
+            // Results List Container
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 clip: true
-                spacing: ThemeService.spacingSmall
-                
-                currentIndex: launcherWindow.selectedIndex
-                highlightFollowsCurrentItem: true
-                
-                delegate: Rectangle {
-                    id: itemRect
-                    required property int index
-                    required property var modelData // { name, icon, comment, entry }
 
-                    width: resultsListView.width
-                    height: ThemeService.launcherItemHeight
-                    radius: ThemeService.radiusSmall
-                    color: (index === launcherWindow.selectedIndex) ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.15) : (itemMouseArea.containsMouse ? Qt.rgba(ThemeService.surfaceBright.r, ThemeService.surfaceBright.g, ThemeService.surfaceBright.b, 0.4) : "transparent")
-                    border.color: (index === launcherWindow.selectedIndex) ? ThemeService.primary : "transparent"
-                    border.width: 1
+                ListView {
+                    id: resultsListView
+                    anchors.fill: parent
+                    topMargin: 6
+                    bottomMargin: 6
+                    model: launcherWindow.results
+                    clip: true
+                    spacing: 0
+                    boundsBehavior: Flickable.StopAtBounds
+                    currentIndex: launcherWindow.selectedIndex
+                    visible: launcherWindow.results.length > 0
+                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-                    Row {
-                        anchors.fill: parent
-                        anchors.leftMargin: ThemeService.radiusMedium
-                        anchors.rightMargin: ThemeService.radiusMedium
-                        spacing: ThemeService.radiusMedium
+                    delegate: Item {
+                        id: itemRect
+                        required property int index
+                        required property var modelData
 
-                        IconImage {
-                            width: 24
-                            height: 24
-                            anchors.verticalCenter: parent.verticalCenter
-                            source: Quickshell.iconPath(modelData.icon) || ""
+                        readonly property bool highlighted: (index === launcherWindow.selectedIndex) || itemMouseArea.containsMouse
+
+                        width: resultsListView.width
+                        height: 54
+
+                        // Inset highlight block with flush 2px left accent bar (no 1px border edges)
+                        Rectangle {
+                            id: itemHighlightBg
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            anchors.topMargin: 2
+                            anchors.bottomMargin: 2
+                            topLeftRadius: 0
+                            bottomLeftRadius: 0
+                            topRightRadius: 2
+                            bottomRightRadius: 2
+                            color: itemMouseArea.pressed
+                                ? "#1C1C1C"
+                                : (itemRect.highlighted ? "#151515" : "transparent")
+
+                            Behavior on color {
+                                ColorAnimation { duration: 115; easing.type: Easing.OutCubic }
+                            }
+
+                            // Full-height 2px Left Accent Bar flush with left edge of highlight block
+                            Rectangle {
+                                id: leftBar
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 2
+                                height: parent.height
+                                color: ThemeService.primary
+                                opacity: itemRect.highlighted ? 1.0 : 0.0
+                                transform: Scale {
+                                    origin.x: leftBar.width / 2
+                                    origin.y: leftBar.height / 2
+                                    yScale: itemRect.highlighted ? 1.0 : 0.0
+                                    Behavior on yScale {
+                                        NumberAnimation { duration: 140; easing.type: Easing.OutQuint }
+                                    }
+                                }
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                                }
+                            }
                         }
 
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 44
+                        // Foreground Content with 3px subtle horizontal nudge
+                        Item {
+                            anchors.fill: parent
+                            anchors.leftMargin: 22
+                            anchors.rightMargin: 22
 
-                            Text {
-                                text: modelData.name
-                                color: (index === launcherWindow.selectedIndex) ? ThemeService.primary : ThemeService.foreground
-                                font.pixelSize: 13
-                                font.weight: Font.DemiBold
-                                elide: Text.ElideRight
+                            RowLayout {
+                                y: 0
+                                x: itemRect.highlighted ? 3 : 0
+                                width: parent.width - 3
+                                height: parent.height
+                                spacing: 12
+
+                                Behavior on x {
+                                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                                }
+
+                                IconImage {
+                                    Layout.preferredWidth: 18
+                                    Layout.preferredHeight: 18
+                                    Layout.alignment: Qt.AlignVCenter
+                                    source: Quickshell.iconPath(modelData.icon) || ""
+                                }
+
+                                Column {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: 2
+
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.name
+                                        color: "#EAEAEA"
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 13
+                                        font.weight: itemRect.highlighted ? Font.DemiBold : Font.Medium
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        visible: (modelData.comment || "") !== ""
+                                        width: parent.width
+                                        text: modelData.comment || ""
+                                        color: "#787880"
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                Text {
+                                    visible: itemRect.highlighted
+                                    Layout.alignment: Qt.AlignVCenter
+                                    text: "↵"
+                                    color: ThemeService.primary
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.pixelSize: 12
+                                }
                             }
-                            Text {
-                                text: modelData.comment
-                                color: ThemeService.textDim
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                                visible: text !== ""
+                        }
+
+                        MouseArea {
+                            id: itemMouseArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: launcherWindow.selectedIndex = index
+                            onClicked: {
+                                LauncherService.launch(modelData);
+                                OverlayService.closeOverlay("launcher");
                             }
                         }
                     }
-
-                    MouseArea {
-                        id: itemMouseArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: launcherWindow.selectedIndex = index
-                        onClicked: {
-                            LauncherService.launch(modelData);
-                            OverlayService.closeOverlay("launcher");
-                        }
-                    }
                 }
-                
-                onCurrentIndexChanged: {
-                    positionViewAtIndex(currentIndex, ListView.Contain);
-                }
-            }
 
-            // Optional notice when no results
-            Text {
-                text: "No applications found"
-                color: ThemeService.textDim
-                font.pixelSize: 12
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: launcherWindow.results.length === 0
-                padding: 20
+                Text {
+                    anchors.centerIn: parent
+                    visible: launcherWindow.results.length === 0
+                    text: "No applications found"
+                    color: "#787880"
+                    font.family: "JetBrainsMono Nerd Font"
+                    font.pixelSize: 12
+                }
             }
         }
     }
-
-    // Properties tracking search state
-    property string searchText: ""
-    property var results: LauncherService.search(searchText)
-    property int selectedIndex: 0
 }

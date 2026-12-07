@@ -38,10 +38,12 @@ Singleton {
         const hex = String(text || "").trim().slice(0, 6);
         if (hex.length !== 6) {
             ThemeService.resetPalette();
+            LockscreenService.syncColorsOnly();
             return;
         }
 
         ThemeService.applyAccentHex(hex);
+        LockscreenService.syncColorsOnly();
     }
 
     Connections {

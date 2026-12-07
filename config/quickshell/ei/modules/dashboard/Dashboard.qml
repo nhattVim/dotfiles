@@ -73,7 +73,7 @@ Item {
     StyledRect {
         anchors.fill: parent
         anchors.margins: 8
-        radius: ThemeService.radiusLarge
+        radius: 22
         rectColor: ThemeService.background
         rectOpacity: 1.0
         borderOpacityValue: 0.0

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "../../../services"
@@ -43,9 +44,8 @@ PillSurface {
     PopupSurface {
         id: wifiPopup
 
-        property int popupWidth: 280
+        property int popupWidth: 278
         property int popupMaxHeight: 360
-        property int popupPadding: 10
         property bool passwordMode: false
         property var passwordNetwork: null
         property string passwordText: ""
@@ -57,8 +57,9 @@ PillSurface {
         anchor.rect.width: 0
         anchor.rect.height: 0
 
+        popupPadding: 0
         implicitWidth: popupWidth
-        implicitHeight: Math.min(wifiColumn.implicitHeight + popupPadding * 2, popupMaxHeight)
+        implicitHeight: Math.min(Math.max(90, wifiColumn.implicitHeight), popupMaxHeight)
 
         onOpening: {
             OverlayService.closeIsland(false);
@@ -75,311 +76,311 @@ PillSurface {
             contentWidth: width
             contentHeight: wifiColumn.implicitHeight
             clip: true
+            boundsBehavior: Flickable.StopAtBounds
 
             Column {
                 id: wifiColumn
                 width: parent.width
-                spacing: 6
+                spacing: 0
 
-                Row {
+                // Header Row
+                Item {
                     width: parent.width
-                    height: 30
-                    spacing: ThemeService.spacingSmall
+                    height: 44
 
-                    Text {
-                        text: "󰤨"
-                        font.family: ThemeService.iconFont
-                        font.pixelSize: 15
-                        color: ThemeService.secondary
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    Text {
-                        width: parent.width - wifiToggle.width - 30
-                        text: "Wi-Fi"
-                        color: ThemeService.textBright
-                        font.family: ThemeService.fontName
-                        font.pixelSize: 13
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    StyledRect {
-                        id: wifiToggle
-                        width: 34
-                        height: 18
-                        radius: height / 2
-                        rectColor: NetworkService.wifiEnabled ? ThemeService.primary : ThemeService.surfaceBright
-                        rectOpacity: NetworkService.wifiEnabled ? 0.95 : (toggleMouse.containsMouse ? 0.6 : 0.35)
-                        borderOpacityValue: 0.0
-
-                        Rectangle {
-                            width: 14
-                            height: 14
-                            radius: 7
-                            x: NetworkService.wifiEnabled ? parent.width - width - 2 : 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: NetworkService.wifiEnabled ? ThemeService.background : ThemeService.textDim
-                            Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
-                            Behavior on color { ColorAnimation { duration: 160 } }
-                        }
-
-                        MouseArea {
-                            id: toggleMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: NetworkService.setWifiEnabled(!NetworkService.wifiEnabled)
-                        }
-                    }
-                }
-
-                Rectangle { width: parent.width; height: 1; color: ThemeService.surfaceBright; opacity: 0.8 }
-
-                    Text {
-                        visible: NetworkService.wifiConnected
-                        width: parent.width
-                        text: "Connected to " + NetworkService.wifiName
-                        color: ThemeService.textDim
-                        font.family: ThemeService.fontName
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        visible: NetworkService.connecting
-                        width: parent.width
-                        text: "Connecting to " + NetworkService.connectingSsid + "..."
-                        color: ThemeService.textDim
-                        font.family: ThemeService.fontName
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        visible: NetworkService.connectionError.length > 0 && !wifiPopup.passwordMode
-                        width: parent.width
-                        text: NetworkService.connectionError
-                        color: ThemeService.danger
-                        font.family: ThemeService.fontName
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                    }
-
-                    Column {
-                        visible: wifiPopup.passwordMode
-                        width: parent.width
-                        spacing: 8
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 18
+                        anchors.rightMargin: 18
+                        spacing: 10
 
                         Text {
-                            width: parent.width
-                            text: "Password for " + (wifiPopup.passwordNetwork ? wifiPopup.passwordNetwork.ssid : "")
-                            color: ThemeService.textBright
-                            font.family: ThemeService.fontName
+                            text: "Wi-Fi"
+                            color: "#EAEAEA"
+                            font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                            visible: NetworkService.wifiConnected
+                            Layout.fillWidth: true
+                            text: NetworkService.wifiName
+                            color: "#787880"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 11
                             elide: Text.ElideRight
                         }
 
+                        Item {
+                            visible: !NetworkService.wifiConnected
+                            Layout.fillWidth: true
+                        }
+
+                        // Minimal Square Mechanical Switch (No pill bubble)
                         Rectangle {
-                            width: parent.width
-                            height: 36
-                            radius: ThemeService.radiusSmall
-                            color: ThemeService.surface
+                            id: wifiToggle
+                            width: 32
+                            height: 16
+                            radius: 2
+                            color: "#111114"
                             border.width: 1
-                            border.color: passwordInput.activeFocus
-                                ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.75)
-                                : Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.16)
+                            border.color: toggleMouse.containsMouse ? ThemeService.primary : Qt.rgba(1, 1, 1, 0.14)
 
-                            TextInput {
-                                id: passwordInput
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                verticalAlignment: TextInput.AlignVCenter
-                                color: ThemeService.foreground
-                                selectionColor: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.35)
-                                selectedTextColor: ThemeService.textBright
-                                font.family: ThemeService.fontName
-                                font.pixelSize: 12
-                                echoMode: TextInput.Password
-                                clip: true
-                                text: wifiPopup.passwordText
-                                onTextChanged: {
-                                    wifiPopup.passwordText = text;
-                                    if (text.length > 0) wifiPopup.passwordError = "";
-                                }
-                                Keys.onPressed: event => {
-                                    if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-                                        wifiPopup.submitPassword();
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Escape) {
-                                        wifiPopup.cancelPassword();
-                                        event.accepted = true;
-                                    }
-                                }
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Enter password"
-                                    color: ThemeService.textDim
-                                    font.family: ThemeService.fontName
-                                    font.pixelSize: 12
-                                    visible: parent.text.length === 0
-                                }
-                            }
-                        }
-
-                        Text {
-                            visible: wifiPopup.passwordError.length > 0
-                            width: parent.width
-                            text: wifiPopup.passwordError
-                            color: ThemeService.danger
-                            font.family: ThemeService.fontName
-                            font.pixelSize: 11
-                            wrapMode: Text.WordWrap
-                        }
-
-                        Row {
-                            width: parent.width
-                            height: 30
-                            spacing: 8
-
-                            StyledRect {
-                                width: (parent.width - parent.spacing) / 2
-                                height: parent.height
-                                radius: ThemeService.radiusSmall
-                                rectColor: ThemeService.surfaceBright
-                                rectOpacity: cancelMouse.containsMouse ? 0.55 : 0.32
-                                borderOpacityValue: 0.0
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Cancel"
-                                    color: ThemeService.foreground
-                                    font.family: ThemeService.fontName
-                                    font.pixelSize: 12
-                                    font.weight: Font.Medium
-                                }
-
-                                MouseArea {
-                                    id: cancelMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: wifiPopup.cancelPassword()
-                                }
-                            }
-
-                            StyledRect {
-                                width: (parent.width - parent.spacing) / 2
-                                height: parent.height
-                                radius: ThemeService.radiusSmall
-                                rectColor: ThemeService.primary
-                                rectOpacity: NetworkService.connecting ? 0.45 : (connectMouse.containsMouse ? 0.95 : 0.78)
-                                borderOpacityValue: 0.0
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: NetworkService.connecting ? "Connecting" : "Connect"
-                                    color: ThemeService.background
-                                    font.family: ThemeService.fontName
-                                    font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                }
-
-                                MouseArea {
-                                    id: connectMouse
-                                    anchors.fill: parent
-                                    enabled: !NetworkService.connecting
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: wifiPopup.submitPassword()
-                                }
-                            }
-                        }
-                    }
-
-                    Repeater {
-                        model: NetworkService.wifiEnabled && !wifiPopup.passwordMode ? NetworkService.wifiNetworks : []
-
-                        StyledRect {
-                            id: wifiItem
-                            required property var modelData
-                            width: wifiColumn.width
-                            height: 36
-                            radius: ThemeService.radiusSmall
-                            rectColor: modelData.active ? ThemeService.primary : ThemeService.surfaceBright
-                            rectOpacity: modelData.active ? 0.22 : (wifiItemMouse.containsMouse ? 0.55 : 0.2)
-                            borderOpacityValue: 0.0
-
-                            Row {
-                                anchors.fill: parent
-                                anchors.leftMargin: 9
-                                anchors.rightMargin: 9
-                                spacing: ThemeService.spacingSmall
-
-                                Text {
-                                    text: modelData.signal >= 75 ? "󰤨" : (modelData.signal >= 50 ? "󰤥" : (modelData.signal >= 25 ? "󰤢" : "󰤟"))
-                                    font.family: ThemeService.iconFont
-                                    font.pixelSize: 13
-                                    color: modelData.active ? ThemeService.primary : ThemeService.foreground
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-
-                                Text {
-                                    width: parent.width - 72
-                                    text: modelData.ssid
-                                    color: modelData.active ? ThemeService.textBright : ThemeService.foreground
-                                    font.family: ThemeService.fontName
-                                    font.pixelSize: 12
-                                    font.weight: modelData.active ? Font.DemiBold : Font.Medium
-                                    elide: Text.ElideRight
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-
-                                Text {
-                                    text: modelData.secured ? "󰌾" : ""
-                                    font.family: ThemeService.iconFont
-                                    font.pixelSize: 12
-                                    color: ThemeService.textDim
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-
-                                Text {
-                                    text: modelData.active ? "✓" : modelData.signal + "%"
-                                    font.pixelSize: 11
-                                    color: modelData.active ? ThemeService.success : ThemeService.textDim
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
+                            Rectangle {
+                                width: 10
+                                height: 10
+                                radius: 1
+                                x: NetworkService.wifiEnabled ? parent.width - width - 3 : 3
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: NetworkService.wifiEnabled ? ThemeService.primary : "#787880"
+                                Behavior on x { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: 115; easing.type: Easing.OutCubic } }
                             }
 
                             MouseArea {
-                                id: wifiItemMouse
+                                id: toggleMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    NetworkService.connectToNetwork(modelData);
-                                    if (!modelData.secured) wifiPopup.close();
+                                onClicked: NetworkService.setWifiEnabled(!NetworkService.wifiEnabled)
+                            }
+                        }
+                    }
+                }
+
+                // Connecting / Error Status Banner
+                Item {
+                    visible: NetworkService.connecting || (NetworkService.connectionError.length > 0 && !wifiPopup.passwordMode)
+                    width: parent.width
+                    height: 32
+
+                    Hairline {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                    }
+
+                    Text {
+                        anchors.fill: parent
+                        anchors.leftMargin: 18
+                        anchors.rightMargin: 18
+                        verticalAlignment: Text.AlignVCenter
+                        text: NetworkService.connecting
+                            ? ("Connecting to " + NetworkService.connectingSsid + "...")
+                            : NetworkService.connectionError
+                        color: NetworkService.connecting ? "#787880" : ThemeService.danger
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                }
+
+                // Password Entry Block (Solid Matte Single-Edge Style)
+                Column {
+                    visible: wifiPopup.passwordMode
+                    width: parent.width
+                    spacing: 0
+
+                    Hairline { width: parent.width }
+
+                    Item {
+                        width: parent.width
+                        height: 38
+
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 18
+                            anchors.rightMargin: 18
+                            verticalAlignment: Text.AlignVCenter
+                            text: "Password: " + (wifiPopup.passwordNetwork ? wifiPopup.passwordNetwork.ssid : "")
+                            color: "#EAEAEA"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Hairline { width: parent.width }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 40
+                        color: "#0C0C0E"
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: 2
+                            color: ThemeService.primary
+                            opacity: passwordInput.activeFocus ? 1.0 : 0.0
+                        }
+
+                        TextInput {
+                            id: passwordInput
+                            anchors.fill: parent
+                            anchors.leftMargin: 18
+                            anchors.rightMargin: 18
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: "#EAEAEA"
+                            selectionColor: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.35)
+                            selectedTextColor: "#FFFFFF"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 12
+                            echoMode: TextInput.Password
+                            clip: true
+                            text: wifiPopup.passwordText
+                            onTextChanged: {
+                                wifiPopup.passwordText = text;
+                                if (text.length > 0) wifiPopup.passwordError = "";
+                            }
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
+                                    wifiPopup.submitPassword();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Escape) {
+                                    wifiPopup.cancelPassword();
+                                    event.accepted = true;
                                 }
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Enter password..."
+                                color: "#787880"
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 12
+                                visible: parent.text.length === 0
                             }
                         }
                     }
 
-                    Text {
-                        visible: !wifiPopup.passwordMode && (!NetworkService.wifiEnabled || NetworkService.wifiNetworks.length === 0)
+                    Item {
+                        visible: wifiPopup.passwordError.length > 0
                         width: parent.width
-                        text: !NetworkService.wifiEnabled ? "Wi-Fi is off" : (NetworkService.scanning ? "Scanning..." : "No networks found")
-                        color: ThemeService.textDim
-                        font.family: ThemeService.fontName
-                        font.pixelSize: 12
-                        horizontalAlignment: Text.AlignHCenter
-                        padding: 10
+                        height: 30
+
+                        Hairline { width: parent.width }
+
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 18
+                            anchors.rightMargin: 18
+                            verticalAlignment: Text.AlignVCenter
+                            text: wifiPopup.passwordError
+                            color: ThemeService.danger
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Hairline { width: parent.width }
+
+                    Row {
+                        width: parent.width
+                        height: 40
+
+                        MinimalMenuItem {
+                            width: (parent.width - 1) / 2
+                            height: parent.height
+                            text: "Cancel"
+                            muted: true
+                            fontPixelSize: 12
+                            horizontalPadding: 18
+                            verticalPadding: 10
+                            accentColor: "#787880"
+                            onClicked: wifiPopup.cancelPassword()
+                        }
+
+                        Hairline {
+                            vertical: true
+                            height: parent.height
+                        }
+
+                        MinimalMenuItem {
+                            width: (parent.width - 1) / 2
+                            height: parent.height
+                            text: NetworkService.connecting ? "Connecting" : "Connect"
+                            interactive: !NetworkService.connecting
+                            active: true
+                            fontPixelSize: 12
+                            horizontalPadding: 18
+                            verticalPadding: 10
+                            accentColor: ThemeService.primary
+                            onClicked: wifiPopup.submitPassword()
+                        }
+                    }
+                }
+
+                Hairline {
+                    width: parent.width
+                }
+
+                Item {
+                    width: parent.width
+                    height: 4
+                }
+
+                // Networks List (Seamless Solid Matte Menu Items)
+                Repeater {
+                    model: NetworkService.wifiEnabled && !wifiPopup.passwordMode ? NetworkService.wifiNetworks : []
+
+                    MinimalMenuItem {
+                        required property int index
+                        required property var modelData
+
+                        width: wifiColumn.width
+                        text: modelData.ssid
+                        icon: modelData.signal >= 75 ? "󰤨" : (modelData.signal >= 50 ? "󰤥" : (modelData.signal >= 25 ? "󰤢" : "󰤟"))
+                        iconPixelSize: 12
+                        trailingText: modelData.active
+                            ? "●"
+                            : (modelData.signal + "%" + (modelData.secured ? " *" : ""))
+                        active: modelData.active
+                        showTopDivider: false
+                        accentColor: ThemeService.primary
+                        fontPixelSize: 12
+                        horizontalPadding: 20
+                        verticalPadding: 10
+
+                        onClicked: {
+                            NetworkService.connectToNetwork(modelData);
+                            if (!modelData.secured) wifiPopup.close();
+                        }
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: 4
+                }
+
+                // Empty State
+                Item {
+                    visible: !wifiPopup.passwordMode && (!NetworkService.wifiEnabled || NetworkService.wifiNetworks.length === 0)
+                    width: parent.width
+                    height: 52
+
+                    Hairline {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: !NetworkService.wifiEnabled
+                            ? "Wi-Fi disabled"
+                            : (NetworkService.scanning ? "Scanning..." : "No networks found")
+                        color: "#787880"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 11
                     }
                 }
             }
+        }
 
         function clearPasswordState() {
             passwordMode = false;

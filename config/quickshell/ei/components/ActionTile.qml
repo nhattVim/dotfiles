@@ -18,26 +18,31 @@ StyledRect {
     property bool selected: false
     readonly property bool hovered: tileMouse.containsMouse
 
-    property color idleColor: ThemeService.surfaceBright
+    property color idleColor: ThemeService.surfaceContainer
+    property color hoverColor: ThemeService.surfaceBright
     property color activeColor: ThemeService.primary
     property color idleBorderColor: ThemeService.border
     property color activeBorderColor: ThemeService.primary
-    property real idleOpacity: 0.2
-    property real hoverOpacity: 0.6
-    property real selectedOpacity: hoverOpacity
-    property real activeOpacity: 0.22
-    property real idleBorderOpacity: 0.0
-    property real hoverBorderOpacity: 0.2
-    property real selectedBorderOpacity: hoverBorderOpacity
-    property real activeBorderOpacity: 0.55
+    property real idleOpacity: 1.0
+    property real hoverOpacity: 1.0
+    property real selectedOpacity: 1.0
+    property real activeOpacity: 1.0
+    property real idleBorderOpacity: 1.0
+    property real hoverBorderOpacity: 1.0
+    property real selectedBorderOpacity: 1.0
+    property real activeBorderOpacity: 1.0
 
     signal clicked()
     signal entered()
 
-    rectColor: active ? activeColor : idleColor
-    rectOpacity: active ? activeOpacity : (selected ? selectedOpacity : (hovered ? hoverOpacity : idleOpacity))
-    borderColor: active ? activeBorderColor : idleBorderColor
-    borderOpacityValue: active ? activeBorderOpacity : (selected ? selectedBorderOpacity : (hovered ? hoverBorderOpacity : idleBorderOpacity))
+    rectColor: active
+        ? ThemeService.solidTint(activeColor, ThemeService.surface, 0.24)
+        : (selected || hovered ? hoverColor : idleColor)
+    rectOpacity: 1.0
+    borderColor: active
+        ? activeBorderColor
+        : (selected || hovered ? ThemeService.primary : idleBorderColor)
+    borderOpacityValue: 1.0
 
     Column {
         anchors.centerIn: parent

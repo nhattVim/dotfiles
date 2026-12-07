@@ -22,9 +22,10 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
 
     // Robust keyboard focus logic
+    readonly property bool barShown: OverlayService.barVisible
     readonly property bool focusedScreen: MonitorService.isFocusedScreen(screen)
-    readonly property string effectiveIslandState: focusedScreen ? OverlayService.islandState : "windowTitle"
-    readonly property bool islandOverlayOpen: focusedScreen && OverlayService.islandOpen
+    readonly property string effectiveIslandState: (barShown && focusedScreen) ? OverlayService.islandState : "windowTitle"
+    readonly property bool islandOverlayOpen: barShown && focusedScreen && OverlayService.islandOpen
 
     WlrLayershell.keyboardFocus: islandOverlayOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.layer: WlrLayer.Top
@@ -34,13 +35,20 @@ PanelWindow {
         anchors.fill: parent
     }
 
+    Item {
+        id: emptyMaskItem
+        width: 0
+        height: 0
+        visible: false
+    }
+
     // DYNAMIC MASK
     mask: Region {
-        item: islandOverlayOpen ? fullScreenHitbox : null
+        item: !barWindow.barShown ? emptyMaskItem : (islandOverlayOpen ? fullScreenHitbox : null)
         regions: [
-            Region { item: leftGroup },
-            Region { item: dynamicIsland },
-            Region { item: rightGroup }
+            Region { item: barWindow.barShown ? leftGroup : null },
+            Region { item: barWindow.barShown ? dynamicIsland : null },
+            Region { item: barWindow.barShown ? rightGroup : null }
         ]
     }
 
@@ -52,10 +60,31 @@ PanelWindow {
         onClicked: OverlayService.closeIsland()
     }
 
+    Connections {
+        target: OverlayService
+        function onBarVisibleChanged() {
+            if (!OverlayService.barVisible) {
+                rightGroup.closePopups();
+            }
+        }
+    }
+
     // --- VISIBLE UI LAYER ---
     Item {
         id: mainBarContent
-        anchors.fill: parent
+        width: parent.width
+        height: parent.height
+        x: 0
+        y: barWindow.barShown ? 0 : -(ThemeService.barTotalHeight + 20)
+        visible: barWindow.barShown || barSlideAnim.running
+
+        Behavior on y {
+            NumberAnimation {
+                id: barSlideAnim
+                duration: ThemeService.animDuration
+                easing.type: Easing.OutCubic
+            }
+        }
 
         LeftGroup {
             id: leftGroup
@@ -95,23 +124,7 @@ PanelWindow {
         }
     }
 
-    function chooseActivePlayer() {
-        const players = Mpris.players.values || [];
-        if (players.length === 0) return null;
-
-        const playingPlayer = players.find(player => player.playbackState === MprisPlaybackState.Playing);
-        if (playingPlayer) return playingPlayer;
-
-        const nonFirefoxPlayer = players.find(player => {
-            const dbusName = (player.dbusName || "").toLowerCase();
-            return !dbusName.includes("firefox");
-        });
-        if (nonFirefoxPlayer) return nonFirefoxPlayer;
-
-        return players[0];
-    }
-
-    readonly property var activePlayer: chooseActivePlayer()
+    readonly property var activePlayer: MprisService.activePlayer
 
     function triggerPower(action) {
         if (action === "close") { OverlayService.closeIsland(); return; }

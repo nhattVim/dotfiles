@@ -12,8 +12,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 16
-        color: root.active ? ThemeService.primary : ThemeService.surfaceBright
-        opacity: pillArea.containsMouse ? 1.0 : 0.96
+        color: root.active
+            ? (pillArea.containsMouse ? ThemeService.secondary : ThemeService.primary)
+            : (pillArea.containsMouse ? ThemeService.surfaceBright : ThemeService.surfaceContainer)
     }
 
     Text {

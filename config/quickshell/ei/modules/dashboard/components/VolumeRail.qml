@@ -12,7 +12,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 28
+        radius: 24
         color: ThemeService.background
     }
 

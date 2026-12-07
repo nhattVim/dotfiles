@@ -14,6 +14,10 @@ Item {
     property int size: 25
     property color color: "#000000"
 
+    onSizeChanged: canvas.requestPaint()
+    onColorChanged: canvas.requestPaint()
+    onCornerChanged: canvas.requestPaint()
+
     implicitWidth: size
     implicitHeight: size
 

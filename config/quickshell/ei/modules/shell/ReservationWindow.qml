@@ -13,13 +13,14 @@ PanelWindow {
         right: true
     }
 
+    visible: OverlayService.barVisible
     implicitHeight: Math.max(1, ThemeService.barTotalHeight)
     color: "transparent"
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    exclusiveZone: ThemeService.barTotalHeight
+    exclusiveZone: OverlayService.barVisible ? ThemeService.barTotalHeight : 0
     exclusionMode: ExclusionMode.Normal
 
     Item {

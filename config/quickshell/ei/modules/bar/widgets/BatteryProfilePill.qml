@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "../../../services"
@@ -12,9 +13,9 @@ PillSurface {
     property int closePopupsToken: 0
     property var triggerProfile: null
     property var profileActions: [
-        { icon: "󰌪", label: "Power Saver", color: ThemeService.secondary, action: "power-saver" },
-        { icon: "󰗑", label: "Balanced", color: ThemeService.primary, action: "balanced" },
-        { icon: "󰓅", label: "Performance", color: ThemeService.warning, action: "performance" }
+        { label: "Power Saver", action: "power-saver" },
+        { label: "Balanced", action: "balanced" },
+        { label: "Performance", action: "performance" }
     ]
 
     signal popupOpened()
@@ -49,8 +50,7 @@ PillSurface {
     PopupSurface {
         id: batteryPopup
 
-        property int popupWidth: 306
-        property int popupPadding: 10
+        property int popupWidth: 218
 
         anchor.item: root
         anchor.rect.x: root.width - implicitWidth
@@ -58,8 +58,9 @@ PillSurface {
         anchor.rect.width: 0
         anchor.rect.height: 0
 
+        popupPadding: 0
         implicitWidth: popupWidth
-        implicitHeight: profileRow.implicitHeight + popupPadding * 2
+        implicitHeight: batteryPopupCol.implicitHeight
 
         onOpening: {
             OverlayService.closeIsland(false);
@@ -67,35 +68,80 @@ PillSurface {
             PowerProfileService.refresh();
         }
 
-        Row {
-            id: profileRow
-            anchors.centerIn: parent
-            spacing: ThemeService.spacingSmall
+        Column {
+            id: batteryPopupCol
+            width: parent.width
+            spacing: 0
+
+            // Minimal Monospace Telemetry Header
+            Item {
+                width: parent.width
+                height: 36
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+
+                    Text {
+                        text: "Profile"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        color: "#787880"
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        text: BatteryService.available
+                            ? (Math.round(BatteryService.percentage) + "%" + (BatteryService.isCharging ? " ⚡" : ""))
+                            : "AC"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        color: "#EAEAEA"
+                    }
+                }
+            }
+
+            Hairline {
+                width: parent.width
+            }
+
+            Item {
+                width: parent.width
+                height: 4
+            }
 
             Repeater {
                 model: root.profileActions
 
-                ActionTile {
-                    id: profileItem
+                MinimalMenuItem {
+                    required property int index
                     required property var modelData
+                    readonly property bool isCur: PowerProfileService.activeProfile === modelData.action
 
-                    width: 90
-                    height: 76
-                    radius: ThemeService.radiusSmall
-                    icon: modelData.icon
-                    label: modelData.label
-                    iconColor: modelData.color
-                    labelColor: ThemeService.foreground
-                    iconPixelSize: 23
-                    labelPixelSize: 9
-                    labelWeight: Font.DemiBold
-                    hoverOpacity: 0.55
-                    active: PowerProfileService.activeProfile === modelData.action
+                    width: batteryPopupCol.width
+                    text: modelData.label
+                    trailingText: isCur ? "●" : ""
+                    active: isCur
+                    showTopDivider: false
+                    accentColor: ThemeService.primary
+                    fontPixelSize: 12
+                    horizontalPadding: 22
+                    verticalPadding: 12
+
                     onClicked: {
                         if (root.triggerProfile) root.triggerProfile(modelData.action);
                         batteryPopup.close();
                     }
                 }
+            }
+
+            Item {
+                width: parent.width
+                height: 4
             }
         }
     }
