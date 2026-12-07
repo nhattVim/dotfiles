@@ -2,7 +2,7 @@
     <h1>Overview 💫</h1>
 </div>
 
-![](https://github.com/nhattVim/assets/blob/master/dotfiles/rice1.png?raw=true)
+![](https://github.com/nhattVim/assets/blob/master/dotfiles/rice5.png?raw=true)
 
 ## Window
 
