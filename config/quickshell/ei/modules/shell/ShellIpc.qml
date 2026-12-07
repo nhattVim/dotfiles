@@ -44,6 +44,10 @@ Item {
             WallpaperService.previousWallpaper();
         }
 
+        function randomWallpaper(): void {
+            WallpaperService.randomWallpaper();
+        }
+
         function setWallpaper(path: string): void {
             WallpaperService.setWallpaperByPath(path);
         }

@@ -73,6 +73,12 @@ hl.config({
 
     dwindle = { preserve_split = true },
     master = { new_status = "master" },
+
+    misc = {
+        disable_hyprland_logo = true,
+        force_default_wallpaper = 0,
+        disable_splash_rendering = true,
+    },
 })
 
 hl.curve("myBezier", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.05 } } })

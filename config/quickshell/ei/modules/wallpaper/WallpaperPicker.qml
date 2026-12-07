@@ -1,529 +1,348 @@
+pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
-import "../../services"
-import "../../config"
-import "../../components"
+import Quickshell.Io
 
-PanelWindow {
+Singleton {
     id: root
 
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
+    property string wallpaperDir: Quickshell.env("HOME") + "/Pictures/Wallpapers"
+    property var wallpaperPaths: []
+    property int currentIndex: -1
+    property string currentWallpaper: (currentIndex >= 0 && currentIndex < wallpaperPaths.length) ? wallpaperPaths[currentIndex] : ""
+    property bool hyprpaperEnabled: true
+    property string appliedWallpaper: ""
+    property string pendingWallpaper: ""
+    property string lastError: ""
+    property int applyRetryCount: 0
+    property bool applyAfterEnsure: false
+    readonly property string cacheDir: Quickshell.env("HOME") + "/.cache/ei"
+    readonly property string hyprpaperConfigPath: cacheDir + "/hyprpaper.conf"
+    readonly property bool hyprpaperBusy: ensureHyprpaperProcess.running || applyHyprpaperProcess.running || applyDelay.running
+    property bool autoRandomEnabled: true
+    property int autoRandomIntervalMs: 15 * 60 * 1000
 
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "ei:wallpaper-picker"
-    exclusionMode: ExclusionMode.Ignore
-    exclusiveZone: 0
-
-    color: "transparent"
-    visible: OverlayService.activeOverlay === "wallpaper"
-
-    property string searchText: ""
-    property var results: filterWallpapers(searchText)
-    property int selectedIndex: 0
-    readonly property string selectedPath: selectedIndex >= 0 && selectedIndex < results.length ? results[selectedIndex] : ""
-    readonly property bool hasWallpapers: WallpaperService.wallpaperPaths.length > 0
-
-    onVisibleChanged: {
-        if (visible) {
-            WallpaperService.refresh();
-            searchText = "";
-            searchInput.text = "";
-            selectedIndex = NavigationService.clampIndex(WallpaperService.currentIndex, results.length);
-            searchInput.forceInputFocus();
+    function refresh() {
+        if (!scanWallpapers.running) {
+            scanWallpapers.running = true;
         }
     }
 
-    ClickOutsideArea {
-        anchors.fill: parent
-        fillColor: ThemeService.scrimColor
-        onClicked: OverlayService.closeOverlay("wallpaper")
+    function applyScanResults(text) {
+        const paths = text.split("\n")
+            .map(line => line.trim())
+            .filter(path => path.length > 0)
+            .sort();
+
+        root.wallpaperPaths = paths;
+        if (paths.length > 0) {
+            loadConfig();
+        } else {
+            root.currentIndex = -1;
+            console.log("[WallpaperService] No wallpapers found in", root.wallpaperDir);
+        }
     }
 
-    OverlayCard {
-        id: pickerCard
-        width: Math.min(980, root.width - 64)
-        height: Math.min(580, root.height - 64)
-        anchors.centerIn: parent
-        radius: 22
-        rectColor: ThemeService.background
-        rectOpacity: 0.96
-        borderOpacityValue: 0.24
+    function shellQuote(value) {
+        return "'" + String(value).replace(/'/g, "'\\''") + "'";
+    }
 
-        Column {
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 12
+    function monitorWallpaperCommands(path) {
+        const screens = Quickshell.screens || [];
+        let commands = [];
 
-            Row {
-                width: parent.width
-                height: 42
-                spacing: 12
+        if (screens.length === 0) {
+            commands.push("hyprctl hyprpaper wallpaper " + shellQuote(", " + path + ", cover"));
+            return commands;
+        }
 
-                Rectangle {
-                    width: 42
-                    height: 42
-                    radius: 14
-                    color: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.18)
-                    border.width: 1
-                    border.color: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.24)
+        for (let i = 0; i < screens.length; i++) {
+            commands.push("hyprctl hyprpaper wallpaper " + shellQuote(screens[i].name + ", " + path + ", cover"));
+        }
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰸉"
-                        color: ThemeService.primary
-                        font.family: ThemeService.iconFont
-                        font.pixelSize: 20
-                    }
-                }
+        return commands;
+    }
 
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 184
-                    spacing: 2
+    function hyprpaperConfigText(path) {
+        const screens = Quickshell.screens || [];
+        let lines = [
+            "ipc = true",
+            "splash = false"
+        ];
 
-                    Text {
-                        width: parent.width
-                        text: "Wallpapers"
-                        color: ThemeService.textBright
-                        font.family: ThemeService.fontName
-                        font.pixelSize: 17
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
+        if (screens.length === 0) {
+            lines.push("wallpaper {");
+            lines.push("    monitor = ");
+            lines.push("    path = " + path);
+            lines.push("    fit_mode = cover");
+            lines.push("}");
+        } else {
+            for (let i = 0; i < screens.length; i++) {
+                lines.push("wallpaper {");
+                lines.push("    monitor = " + screens[i].name);
+                lines.push("    path = " + path);
+                lines.push("    fit_mode = cover");
+                lines.push("}");
+            }
+        }
 
-                    Text {
-                        width: parent.width
-                        text: root.results.length + " shown / " + WallpaperService.wallpaperPaths.length
-                        color: ThemeService.textDim
-                        font.family: ThemeService.fontName
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-                }
+        return lines.join("\n") + "\n";
+    }
 
-                SearchField {
-                    id: searchInput
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 184 - 42 - 24
-                    height: 40
-                    radius: 14
-                    fieldColor: ThemeService.surface
-                    focusedBorderColor: Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.66)
-                    idleBorderColor: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.12)
-                    horizontalPadding: 14
-                    fieldSpacing: 10
-                    placeholder: "Search name or path..."
+    function syncHyprpaperConfig(path) {
+        if (!path) return;
+        hyprpaperConfigFile.setText(hyprpaperConfigText(path));
+    }
 
-                    onTextChanged: {
-                        root.searchText = text;
-                        root.selectedIndex = 0;
-                    }
+    function ensureHyprpaperRunning(path) {
+        if (!hyprpaperEnabled || !path) return;
 
-                    onKeyPressed: event => {
-                        const count = wallpaperGrid.count;
-                        const columns = Math.max(1, Math.floor(wallpaperGrid.width / wallpaperGrid.cellWidth));
+        pendingWallpaper = path;
+        lastError = "";
+        applyRetryCount = 0;
+        applyAfterEnsure = false;
+        syncHyprpaperConfig(path);
 
-                        if (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier)) {
-                            root.selectNext();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
-                            root.selectPrevious();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Right) {
-                            root.selectNext();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Left) {
-                            root.selectPrevious();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Down) {
-                            root.selectedIndex = NavigationService.offsetIndex(root.selectedIndex, count, columns);
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Up) {
-                            root.selectedIndex = NavigationService.offsetIndex(root.selectedIndex, count, -columns);
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-                            root.applySelected();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Escape) {
-                            OverlayService.closeOverlay("wallpaper");
-                            event.accepted = true;
-                        }
+        if (ensureHyprpaperProcess.running || applyHyprpaperProcess.running) return;
+        ensureHyprpaperProcess.running = true;
+    }
+
+    function requestHyprpaperApply(path) {
+        if (!hyprpaperEnabled || !path) return;
+
+        pendingWallpaper = path;
+        lastError = "";
+        applyRetryCount = 0;
+        applyAfterEnsure = true;
+        syncHyprpaperConfig(path);
+
+        if (ensureHyprpaperProcess.running || applyHyprpaperProcess.running) return;
+        ensureHyprpaperProcess.running = true;
+    }
+
+    function runHyprpaperApply() {
+        if (applyHyprpaperProcess.running) return;
+
+        const path = pendingWallpaper || currentWallpaper;
+        if (!path) return;
+
+        const coreCommand = monitorWallpaperCommands(path).join(" && ");
+
+        applyHyprpaperProcess.command = [
+            "sh",
+            "-c",
+            coreCommand
+        ];
+        applyHyprpaperProcess.running = true;
+    }
+
+    // Scans wall dir for files
+    Process {
+        id: scanWallpapers
+        running: false
+        
+        command: ["find", wallpaperDir, "-maxdepth", "2", "-name", ".*", "-prune", "-o", "-type", "f", "(", "-name", "*.jpg", "-o", "-name", "*.jpeg", "-o", "-name", "*.png", "-o", "-name", "*.webp", ")", "-print"]
+
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: root.applyScanResults(text)
+        }
+    }
+
+    // Persistent storage for active wallpaper
+    FileView {
+        id: configFile
+        path: root.cacheDir + "/wallpaper.json"
+    }
+
+    FileView {
+        id: hyprpaperConfigFile
+        path: root.hyprpaperConfigPath
+    }
+    
+    Process {
+        id: ensureCacheDir
+        command: ["mkdir", "-p", root.cacheDir]
+        onExited: root.refresh()
+    }
+
+    function loadConfig() {
+        try {
+            let txt = configFile.text();
+            if (txt) {
+                let data = JSON.parse(txt);
+                if (data && data.currentWallpaper) {
+                    let idx = wallpaperPaths.indexOf(data.currentWallpaper);
+                    if (idx !== -1) {
+                        currentIndex = idx;
+                        ensureHyprpaperRunning(currentWallpaper);
+                        return;
                     }
                 }
             }
+        } catch(e) {
+            console.log("[WallpaperService] Config file not found or invalid. Loading defaults.");
+        }
+        
+        // Fallback to first wallpaper in directory
+        if (wallpaperPaths.length > 0) {
+            currentIndex = 0;
+            ensureHyprpaperRunning(currentWallpaper);
+        }
+    }
 
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.14)
+    function saveConfig() {
+        if (!currentWallpaper) return;
+        let data = {
+            "currentWallpaper": currentWallpaper
+        };
+        configFile.setText(JSON.stringify(data, null, 2));
+        if (autoRandomTimer.running) {
+            autoRandomTimer.restart();
+        }
+    }
+
+    function nextWallpaper() {
+        if (wallpaperPaths.length === 0) return;
+        currentIndex = (currentIndex + 1) % wallpaperPaths.length;
+        saveConfig();
+        requestHyprpaperApply(currentWallpaper);
+    }
+
+    function previousWallpaper() {
+        if (wallpaperPaths.length === 0) return;
+        currentIndex = (currentIndex - 1 + wallpaperPaths.length) % wallpaperPaths.length;
+        saveConfig();
+        requestHyprpaperApply(currentWallpaper);
+    }
+
+    function randomWallpaper() {
+        if (wallpaperPaths.length === 0) return;
+        if (wallpaperPaths.length === 1) {
+            setWallpaperByIndex(0);
+            return;
+        }
+        if (currentIndex < 0 || currentIndex >= wallpaperPaths.length) {
+            setWallpaperByIndex(Math.floor(Math.random() * wallpaperPaths.length));
+            return;
+        }
+        let nextIdx = Math.floor(Math.random() * (wallpaperPaths.length - 1));
+        if (nextIdx >= currentIndex) {
+            nextIdx += 1;
+        }
+        setWallpaperByIndex(nextIdx);
+    }
+
+    // Allow setting via global methods
+    function setWallpaperByIndex(idx) {
+        if (idx >= 0 && idx < wallpaperPaths.length) {
+            if (idx === currentIndex) return;
+            currentIndex = idx;
+            saveConfig();
+            requestHyprpaperApply(currentWallpaper);
+        }
+    }
+    
+    function setWallpaperByPath(path) {
+        let idx = wallpaperPaths.indexOf(path);
+        if (idx !== -1) {
+            if (idx === currentIndex) return;
+            currentIndex = idx;
+            saveConfig();
+            requestHyprpaperApply(currentWallpaper);
+        }
+    }
+
+    Component.onCompleted: {
+        ensureCacheDir.running = true;
+    }
+
+    Process {
+        id: ensureHyprpaperProcess
+        running: false
+        command: [
+            "sh",
+            "-c",
+            "command -v hyprpaper >/dev/null 2>&1 || exit 127; " +
+            "sock_a=\"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.hyprpaper.sock\"; " +
+            "sock_b=\"/tmp/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.hyprpaper.sock\"; " +
+            "if pgrep -x hyprpaper >/dev/null 2>&1 && [ ! -S \"$sock_a\" ] && [ ! -S \"$sock_b\" ]; then " +
+            "pkill -x hyprpaper || true; " +
+            "fi; " +
+            "if ! pgrep -x hyprpaper >/dev/null 2>&1; then " +
+            "setsid -f hyprpaper --config " + root.shellQuote(root.hyprpaperConfigPath) + " >/tmp/ei-hyprpaper.log 2>&1 < /dev/null; " +
+            "fi"
+        ]
+
+        stderr: StdioCollector {
+            id: ensureHyprpaperError
+            waitForEnd: true
+        }
+
+        onExited: exitCode => {
+            if (exitCode !== 0) {
+                root.lastError = ensureHyprpaperError.text.trim() || "hyprpaper is not available";
+                console.warn("[WallpaperService]", root.lastError);
+                return;
             }
 
-            Row {
-                width: parent.width
-                height: parent.height - 42 - 1 - 24
-                spacing: 14
-
-                Rectangle {
-                    id: previewPanel
-                    width: 300
-                    height: parent.height
-                    radius: 20
-                    color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, 0.96)
-                    border.width: 1
-                    border.color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.18)
-                    clip: true
-
-                    Image {
-                        anchors.fill: parent
-                        source: root.selectedPath !== "" ? "file://" + root.selectedPath : ""
-                        fillMode: Image.PreserveAspectCrop
-                        sourceSize.width: 900
-                        sourceSize.height: 1200
-                        asynchronous: true
-                        cache: true
-                        visible: root.selectedPath !== ""
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        visible: root.selectedPath !== ""
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.04) }
-                            GradientStop { position: 0.55; color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.08) }
-                            GradientStop { position: 1.0; color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.82) }
-                        }
-                    }
-
-                    Column {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 14
-                        spacing: 10
-
-                        Text {
-                            width: parent.width
-                            text: root.selectedPath !== "" ? root.fileName(root.selectedPath) : "No wallpaper selected"
-                            color: ThemeService.textBright
-                            font.family: ThemeService.fontName
-                            font.pixelSize: 16
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: root.selectedPath !== "" ? root.selectedPath : WallpaperService.wallpaperDir
-                            color: ThemeService.foreground
-                            opacity: 0.72
-                            font.family: ThemeService.fontName
-                            font.pixelSize: 11
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 10
-                        visible: root.selectedPath === ""
-
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: "󰋩"
-                            color: ThemeService.textDim
-                            font.family: ThemeService.iconFont
-                            font.pixelSize: 38
-                        }
-
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: root.hasWallpapers ? "No match" : "No wallpapers found"
-                            color: ThemeService.textDim
-                            font.family: ThemeService.fontName
-                            font.pixelSize: 13
-                        }
-                    }
-                }
-
-                Item {
-                    width: parent.width - previewPanel.width - parent.spacing
-                    height: parent.height
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 18
-                        color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, 0.28)
-                        border.width: 1
-                        border.color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.06)
-                    }
-
-                    GridView {
-                        id: wallpaperGrid
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        clip: true
-                        model: root.results
-                        currentIndex: root.selectedIndex
-                        boundsBehavior: Flickable.StopAtBounds
-                        cellWidth: Math.max(132, Math.floor(width / 4))
-                        cellHeight: 96
-
-                        delegate: Item {
-                            id: wallpaperItem
-                            required property int index
-                            required property string modelData
-                            readonly property bool selected: index === root.selectedIndex
-                            readonly property bool current: modelData === WallpaperService.currentWallpaper
-
-                            width: wallpaperGrid.cellWidth
-                            height: wallpaperGrid.cellHeight
-
-                            Rectangle {
-                                id: tile
-                                anchors.fill: parent
-                                anchors.margins: 5
-                                radius: 15
-                                color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, 0.92)
-                                clip: true
-                                scale: wallpaperItem.selected ? 1.0 : (itemMouse.containsMouse ? 0.995 : 0.976)
-
-                                border.width: wallpaperItem.selected || wallpaperItem.current ? 2 : 1
-                                border.color: wallpaperItem.selected
-                                    ? ThemeService.primary
-                                    : wallpaperItem.current
-                                        ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, 0.52)
-                                        : Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, itemMouse.containsMouse ? 0.20 : 0.08)
-
-                                Behavior on border.color {
-                                    ColorAnimation { duration: 120 }
-                                }
-
-                                Behavior on scale {
-                                    NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
-                                }
-
-                                Image {
-                                    anchors.fill: parent
-                                    source: "file://" + modelData
-                                    fillMode: Image.PreserveAspectCrop
-                                    sourceSize.width: 260
-                                    sourceSize.height: 160
-                                    asynchronous: true
-                                    cache: true
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    color: itemMouse.containsMouse || wallpaperItem.selected
-                                        ? Qt.rgba(ThemeService.primary.r, ThemeService.primary.g, ThemeService.primary.b, wallpaperItem.selected ? 0.18 : 0.10)
-                                        : "transparent"
-
-                                    Behavior on color {
-                                        ColorAnimation { duration: 120 }
-                                    }
-                                }
-
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    height: 42
-                                    visible: itemMouse.containsMouse || wallpaperItem.selected || wallpaperItem.current
-                                    gradient: Gradient {
-                                        GradientStop { position: 0.0; color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.54) }
-                                        GradientStop { position: 1.0; color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.0) }
-                                    }
-                                }
-
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    height: 28
-                                    color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.72)
-                                    visible: itemMouse.containsMouse || wallpaperItem.selected || wallpaperItem.current
-
-                                    Text {
-                                        anchors.left: parent.left
-                                        anchors.right: currentMark.left
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        anchors.leftMargin: 9
-                                        anchors.rightMargin: 6
-                                        text: root.fileName(modelData)
-                                        color: ThemeService.textBright
-                                        font.family: ThemeService.fontName
-                                        font.pixelSize: 10
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        id: currentMark
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: 8
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: wallpaperItem.current ? 18 : 0
-                                        text: "󰄬"
-                                        color: ThemeService.primary
-                                        font.family: ThemeService.iconFont
-                                        font.pixelSize: 13
-                                        visible: wallpaperItem.current
-                                    }
-                                }
-
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.top: parent.top
-                                    anchors.margins: 8
-                                    width: 24
-                                    height: 22
-                                    radius: 8
-                                    visible: wallpaperItem.selected
-                                    color: Qt.rgba(ThemeService.background.r, ThemeService.background.g, ThemeService.background.b, 0.72)
-                                    border.width: 1
-                                    border.color: ThemeService.primary
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: index + 1
-                                        color: ThemeService.primary
-                                        font.family: ThemeService.fontName
-                                        font.pixelSize: 10
-                                        font.weight: Font.Bold
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: itemMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onEntered: root.selectedIndex = index
-                                    onClicked: {
-                                        WallpaperService.setWallpaperByPath(modelData);
-                                        OverlayService.closeOverlay("wallpaper");
-                                    }
-                                }
-                            }
-                        }
-
-                        onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 18
-                        color: Qt.rgba(ThemeService.surface.r, ThemeService.surface.g, ThemeService.surface.b, 0.42)
-                        border.width: 1
-                        border.color: Qt.rgba(ThemeService.border.r, ThemeService.border.g, ThemeService.border.b, 0.12)
-                        visible: wallpaperGrid.count === 0
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 10
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "󰋩"
-                                color: ThemeService.textDim
-                                font.family: ThemeService.iconFont
-                                font.pixelSize: 34
-                            }
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.hasWallpapers ? "No results" : "No wallpapers found"
-                                color: ThemeService.textDim
-                                font.family: ThemeService.fontName
-                                font.pixelSize: 13
-                            }
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 360
-                                text: WallpaperService.wallpaperDir
-                                color: ThemeService.textDim
-                                font.family: ThemeService.fontName
-                                font.pixelSize: 10
-                                horizontalAlignment: Text.AlignHCenter
-                                elide: Text.ElideMiddle
-                            }
-                        }
-                    }
-                }
-            }
-
-            Row {
-                width: parent.width
-                height: 16
-                spacing: 16
-
-                Text {
-                    text: "Arrow keys navigate"
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                }
-
-                Text {
-                    text: "Enter apply"
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                }
-
-                Text {
-                    text: "Esc close"
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                }
-
-                Text {
-                    width: parent.width - 260
-                    text: WallpaperService.wallpaperDir
-                    color: ThemeService.textDim
-                    font.family: ThemeService.fontName
-                    font.pixelSize: 10
-                    horizontalAlignment: Text.AlignRight
-                    elide: Text.ElideMiddle
-                }
+            if (root.applyAfterEnsure) {
+                applyDelay.restart();
             }
         }
     }
 
-    function filterWallpapers(query) {
-        const needle = (query || "").toLowerCase();
-        if (needle === "") return WallpaperService.wallpaperPaths;
-        return WallpaperService.wallpaperPaths.filter(path => fileName(path).toLowerCase().indexOf(needle) !== -1 || path.toLowerCase().indexOf(needle) !== -1);
+    Timer {
+        id: applyDelay
+        interval: 600
+        repeat: false
+        onTriggered: root.runHyprpaperApply()
     }
 
-    function fileName(path) {
-        const parts = String(path).split("/");
-        return parts.length > 0 ? parts[parts.length - 1] : String(path);
-    }
-
-    function applySelected() {
-        if (selectedIndex >= 0 && selectedIndex < results.length) {
-            WallpaperService.setWallpaperByPath(results[selectedIndex]);
-            OverlayService.closeOverlay("wallpaper");
+    Timer {
+        id: autoRandomTimer
+        interval: root.autoRandomIntervalMs
+        running: root.autoRandomEnabled && root.wallpaperPaths.length > 1
+        repeat: true
+        onTriggered: {
+            if (!root.hyprpaperBusy) {
+                root.randomWallpaper();
+            }
         }
     }
 
-    function selectNext() {
-        selectedIndex = NavigationService.nextIndex(selectedIndex, results.length);
-    }
+    Process {
+        id: applyHyprpaperProcess
+        running: false
 
-    function selectPrevious() {
-        selectedIndex = NavigationService.previousIndex(selectedIndex, results.length);
+        stdout: StdioCollector {
+            id: applyHyprpaperOutput
+            waitForEnd: true
+        }
+
+        stderr: StdioCollector {
+            id: applyHyprpaperError
+            waitForEnd: true
+        }
+
+        onExited: exitCode => {
+            if (exitCode === 0) {
+                root.appliedWallpaper = root.pendingWallpaper;
+                root.pendingWallpaper = "";
+                root.lastError = "";
+                root.applyRetryCount = 0;
+                root.applyAfterEnsure = false;
+                return;
+            }
+
+            root.lastError = applyHyprpaperError.text.trim() || applyHyprpaperOutput.text.trim() || "hyprpaper failed to apply wallpaper";
+            if (root.applyRetryCount < 2 && root.lastError.indexOf("failed to connect") !== -1) {
+                root.applyRetryCount++;
+                ensureHyprpaperProcess.running = true;
+                return;
+            }
+
+            console.warn("[WallpaperService]", root.lastError);
+        }
     }
 }
