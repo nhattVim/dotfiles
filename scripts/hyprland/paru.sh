@@ -51,15 +51,46 @@ $ISAUR -Syu --noconfirm || {
     exit 1
 }
 
+# Configure paru.conf options to minimize interactive prompts
+configure_paru() {
+    local paru_dir="${XDG_CONFIG_HOME:-$HOME/.config}/paru"
+    local paru_cfg="$paru_dir/paru.conf"
+    local opt
+
+    note "Generating package database for paru..."
+    "$ISAUR" --gendb || err "Could not generate database"
+
+    mkdir -p "$paru_dir"
+    if [[ ! -f "$paru_cfg" ]]; then
+        if [[ -f /etc/paru.conf ]]; then
+            cp /etc/paru.conf "$paru_cfg"
+        else
+            printf '[options]\n' > "$paru_cfg"
+        fi
+    fi
+
+    note "Configuring paru defaults in $paru_cfg..."
+    for opt in Devel SkipReview SudoLoop RemoveMake CombinedUpgrade; do
+        if grep -qE "^[[:space:]]*#?[[:space:]]*${opt}([[:space:]]*=.*)?[[:space:]]*$" "$paru_cfg"; then
+            sed -i -E "s|^[[:space:]]*#?[[:space:]]*${opt}([[:space:]]*=.*)?[[:space:]]*$|${opt}|" "$paru_cfg"
+        elif grep -q "^\[options\]" "$paru_cfg"; then
+            sed -i "/^\[options\]/a ${opt}" "$paru_cfg"
+        else
+            printf '\n[options]\n%s\n' "$opt" >> "$paru_cfg"
+        fi
+    done
+    ok "Saved paru configuration in $paru_cfg"
+}
+
 # Configure AUR helper
-note "Generating package database for AUR helper..."
 if [[ "$(basename "$ISAUR")" == "yay" ]]; then
-    $ISAUR -Y --gendb || err "Could not generate database"
+    note "Generating package database for yay..."
+    "$ISAUR" -Y --gendb || err "Could not generate database"
 
     note "Enabling devel package tracking..."
-    $ISAUR -Y --devel --save || err "Could not enable devel tracking"
+    "$ISAUR" -Y --devel --save || err "Could not enable devel tracking"
 else
-    $ISAUR --gendb || err "Could not generate database"
+    configure_paru
 fi
 
 ok "AUR helper setup completed."

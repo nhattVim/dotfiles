@@ -13,6 +13,23 @@ grub_theme="$grub_dir/$theme/theme.txt"
 temp_dir=$(mktemp -d)
 trap 'rm -rf "$temp_dir"' EXIT
 
+# Update an existing GRUB option (active or commented) or append it if missing
+set_grub_option() {
+    local key="$1"
+    local value="$2"
+
+    if grep -q "^[[:space:]]*#*[[:space:]]*${key}=" "$grub"; then
+        sudo sed -i "s|^[[:space:]]*#*[[:space:]]*${key}=.*|${key}=${value}|" "$grub"
+        ok "Updated $key in $grub"
+    else
+        if [[ -s "$grub" && -n "$(tail -c1 "$grub")" ]]; then
+            echo "" | sudo tee -a "$grub" >/dev/null
+        fi
+        echo "${key}=${value}" | sudo tee -a "$grub" >/dev/null
+        ok "Added $key to $grub"
+    fi
+}
+
 # start script
 note "Setting up grub theme."
 
@@ -42,37 +59,12 @@ if gum confirm "${CYAN}Do you want to install grub custom theme?${RESET}"; then
         exit 1
     fi
 
-    # Update GRUB_TIMEOUT
-    sudo sed -i "s/^#*GRUB_TIMEOUT=.*/GRUB_TIMEOUT=\"-1\"/" "$grub"
-    sudo sed -i "s/^#*GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=\"menu\"/" "$grub"
-    ok "Disable grub timeouts in $grub"
-
-    # # Check and diable SUBMENU
-    # if grep -q "^.*GRUB_DISABLE_SUBMENU=" "$grub"; then
-    # 	sudo sed -i "s|^.*GRUB_DISABLE_SUBMENU=.*|GRUB_DISABLE_SUBMENU=y|" "$grub"
-    # 	echo "${GREEN} Disable submenu in $grub"
-    # else
-    # 	echo "GRUB_DISABLE_SUBMENU=y" | sudo tee -a "$grub" >/dev/null
-    # 	echo "${GREEN} Added GRUB_DISABLE_SUBMENU to $grub"
-    # fi
-
-    # Check and update GRUB_THEME
-    if grep -q "^.*GRUB_THEME=" "$grub"; then
-        sudo sed -i "s|^.*GRUB_THEME=.*|GRUB_THEME=\"$grub_theme\"|" "$grub"
-        ok "Updated grub themes in $grub"
-    else
-        echo "GRUB_THEME=\"$grub_theme\"" | sudo tee -a "$grub" >/dev/null
-        ok "Added grub themes in $grub"
-    fi
-
-    # Check and update GRUB_DISABLE_OS_PROBER
-    if grep -q "^.*GRUB_DISABLE_OS_PROBER=" "$grub"; then
-        sudo sed -i "s|^.*GRUB_DISABLE_OS_PROBER=.*|GRUB_DISABLE_OS_PROBER=false|" "$grub"
-        ok "Updated os-prober in $grub"
-    else
-        echo "GRUB_DISABLE_OS_PROBER=false" | sudo tee -a "$grub" >/dev/null
-        ok "Added to GRUB_DISABLE_OS_PROBER in $grub"
-    fi
+    # Update GRUB options
+    set_grub_option "GRUB_TIMEOUT" '"-1"'
+    set_grub_option "GRUB_TIMEOUT_STYLE" '"menu"'
+    set_grub_option "GRUB_THEME" "\"$grub_theme\""
+    set_grub_option "GRUB_DISABLE_OS_PROBER" "false"
+    set_grub_option "GRUB_DISABLE_BOOTNEXT" "true"
 
     # Extract and copy theme
     sudo rm -rf "$grub_dir/$theme"

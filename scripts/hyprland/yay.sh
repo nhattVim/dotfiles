@@ -51,15 +51,32 @@ $ISAUR -Syu --noconfirm || {
     exit 1
 }
 
-# Configure AUR helper
-note "Generating package database for AUR helper..."
-if [[ "$(basename "$ISAUR")" == "yay" ]]; then
-    $ISAUR -Y --gendb || err "Could not generate database"
+# Configure yay options to minimize interactive prompts
+configure_yay() {
+    local yay_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/yay/config.json"
 
-    note "Enabling devel package tracking..."
-    $ISAUR -Y --devel --save || err "Could not enable devel tracking"
+    note "Generating package database for yay..."
+    "$ISAUR" -Y --gendb || err "Could not generate database"
+
+    note "Configuring yay defaults (devel tracking, no clean/diff menus, auto-remove makedeps, sudoloop)..."
+    if "$ISAUR" -Y --devel --answerclean None --answerdiff None --removemake --sudoloop --save; then
+        ok "Saved yay configuration"
+    else
+        err "Could not save yay configuration"
+    fi
+
+    if [[ -f "$yay_cfg" ]]; then
+        sed -i 's/"doubleconfirm"[[:space:]]*:[[:space:]]*true/"doubleconfirm": false/' "$yay_cfg"
+        ok "Disabled doubleconfirm in $yay_cfg"
+    fi
+}
+
+# Configure AUR helper
+if [[ "$(basename "$ISAUR")" == "yay" ]]; then
+    configure_yay
 else
-    $ISAUR --gendb || err "Could not generate database"
+    note "Generating package database for AUR helper..."
+    "$ISAUR" --gendb || err "Could not generate database"
 fi
 
 ok "AUR helper setup completed."
