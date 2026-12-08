@@ -79,7 +79,7 @@ local keymaps = {
         { "XF86MonBrightnessUp", q("brightnessUp"), { repeating = true } },
         { "XF86MonBrightnessDown", q("brightnessDown"), { repeating = true } },
 
-        { "XF86AudioMute", exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true } },
+        { "XF86AudioMute", q("volumeMute"), { locked = true } },
         { "XF86AudioMicMute", q("micMute"), { locked = true } },
 
         { "XF86AudioRaiseVolume", q("volumeUp"), { repeating = true, locked = true } },

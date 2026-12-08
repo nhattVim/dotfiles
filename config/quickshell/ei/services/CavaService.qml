@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "."
 
 Singleton {
     id: root
@@ -10,6 +11,7 @@ Singleton {
     property var bars: Array(barCount).fill(0)
     property bool available: false
 
+    readonly property string pipewireSource: AudioService.splitAudioActive ? (AudioService.hwSinkName + ".monitor") : "auto"
     readonly property string configText:
         "[general]\n" +
         "bars = " + barCount + "\n" +
@@ -18,6 +20,7 @@ Singleton {
         "higher_cutoff_freq = 10000\n" +
         "[input]\n" +
         "method = pipewire\n" +
+        (pipewireSource !== "auto" ? ("source = " + pipewireSource + "\n") : "") +
         "[output]\n" +
         "method = raw\n" +
         "channels = stereo\n" +
@@ -26,6 +29,13 @@ Singleton {
         "ascii_max_range = 100\n" +
         "[smoothing]\n" +
         "monstercat = 1\n"
+
+    onPipewireSourceChanged: {
+        if (cavaProcess.running) {
+            restartTimer.interval = 200;
+            cavaProcess.running = false;
+        }
+    }
 
     Process {
         id: cavaProcess
@@ -61,6 +71,9 @@ Singleton {
         id: restartTimer
         interval: 3000
         repeat: false
-        onTriggered: if (!cavaProcess.running) cavaProcess.running = true
+        onTriggered: {
+            interval = 3000;
+            if (!cavaProcess.running) cavaProcess.running = true;
+        }
     }
 }

@@ -65,11 +65,25 @@ Item {
         }
 
         function volumeUp(): void {
-            AudioService.changeVolume(0.05);
+            if (OverlayService.activeOverlay === "music") {
+                MusicMenuService.changeVolume(0.05);
+            } else {
+                AudioService.changeVolume(0.05);
+            }
         }
 
         function volumeDown(): void {
-            AudioService.changeVolume(-0.05);
+            if (OverlayService.activeOverlay === "music") {
+                MusicMenuService.changeVolume(-0.05);
+            } else {
+                AudioService.changeVolume(-0.05);
+            }
+        }
+
+        function volumeMute(): void {
+            const nextMuted = AudioService.ready ? !AudioService.muted : !MusicMenuService.muted;
+            AudioService.setMuted(nextMuted);
+            MusicMenuService.setMuted(nextMuted);
         }
 
         function micMute(): void {

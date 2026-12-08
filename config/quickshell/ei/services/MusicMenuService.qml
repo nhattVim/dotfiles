@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "."
 
 Singleton {
     id: root
@@ -102,10 +103,18 @@ Singleton {
     property bool isPaused: false
     property bool isBuffering: false
     property bool autoNext: true
+    property real volume: 0.35
+    property bool muted: false
+
+    readonly property string cacheDir: Quickshell.env("HOME") + "/.cache/ei"
+    readonly property string cachePath: cacheDir + "/music-state.json"
+    property bool storeReady: false
+    property bool userAdjustedBeforeLoad: false
 
     property var queuedTrackToStart: null
     property bool intentionalStop: false
     property string fetchingCategoryId: ""
+    property var ipcQueue: []
 
     readonly property bool hasActiveTrack: currentTrack !== null && (mpvProcess.running || isBuffering)
 
@@ -252,7 +261,12 @@ Singleton {
     function launchMpvForTrack(track) {
         intentionalStop = false;
         queuedTrackToStart = null;
+        ipcQueue = [];
         const mediaTitle = (track.title || "Track") + (track.artist ? (" - " + track.artist) : "");
+
+        const audioDev = AudioService.splitAudioActive
+            ? ("pipewire/" + AudioService.hwSinkName)
+            : "pipewire";
 
         mpvProcess.command = [
             "mpv",
@@ -260,6 +274,10 @@ Singleton {
             "--no-terminal",
             "--msg-level=all=no,cplayer=info",
             "--ytdl-format=bestaudio/best",
+            "--audio-device=" + audioDev,
+            "--pipewire-volume-mode=channel",
+            "--volume=" + Math.round(root.volume * 100),
+            "--mute=" + (root.muted ? "yes" : "no"),
             "--force-media-title=" + mediaTitle,
             "--input-ipc-server=" + root.ipcSocket,
             track.target
@@ -267,17 +285,126 @@ Singleton {
         mpvProcess.running = true;
     }
 
-    function sendMpvCommand(cmdArray) {
-        if (!mpvProcess.running || ipcCommandProcess.running) return;
-        const payload = JSON.stringify({ command: cmdArray });
+    Connections {
+        target: AudioService
+        function onHwSinkNameChanged() {
+            if (mpvProcess.running && AudioService.splitAudioActive) {
+                root.sendMpvCommand(["set_property", "audio-device", "pipewire/" + AudioService.hwSinkName]);
+            }
+        }
+    }
+
+    function flushMpvIpcQueue() {
+        if (!mpvProcess.running || ipcCommandProcess.running || ipcQueue.length === 0) return;
+
+        const batch = ipcQueue.map(cmd => JSON.stringify({ command: cmd })).join("\n");
+        ipcQueue = [];
         ipcCommandProcess.command = [
             "python3",
             "-c",
-            "import socket, sys; s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.settimeout(0.5); s.connect(sys.argv[1]); s.sendall((sys.argv[2] + '\\n').encode()); s.close()",
+            "import socket, sys\ntry:\n s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n s.settimeout(0.5)\n s.connect(sys.argv[1])\n s.sendall((sys.argv[2] + '\\n').encode())\n s.shutdown(socket.SHUT_WR)\n while s.recv(4096):\n  pass\n s.close()\nexcept OSError:\n pass",
             root.ipcSocket,
-            payload
+            batch
         ];
         ipcCommandProcess.running = true;
+    }
+
+    function sendMpvCommand(cmdArray) {
+        if (!mpvProcess.running) return;
+        ipcQueue = ipcQueue.concat([cmdArray]);
+        flushMpvIpcQueue();
+    }
+
+    function syncMpvAudio() {
+        if (!mpvProcess.running) return;
+        const filtered = ipcQueue.filter(cmd =>
+            !(cmd && cmd.length >= 2 && cmd[0] === "set_property" && (cmd[1] === "volume" || cmd[1] === "mute"))
+        );
+        filtered.push(["set_property", "volume", Math.round(root.volume * 100)]);
+        filtered.push(["set_property", "mute", root.muted]);
+        ipcQueue = filtered;
+        flushMpvIpcQueue();
+    }
+
+    function loadAudioState() {
+        if (!root.storeReady || stateStore.path === "") return;
+        if (root.userAdjustedBeforeLoad) {
+            writeAudioState();
+            return;
+        }
+        try {
+            const raw = stateStore.text();
+            if (!raw || raw.trim().length === 0) return;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object") return;
+
+            if (typeof parsed.volume === "number" && !isNaN(parsed.volume)) {
+                root.volume = Math.round(Math.max(0.0, Math.min(1.0, parsed.volume)) * 100) / 100;
+            }
+            if (typeof parsed.muted === "boolean") {
+                root.muted = parsed.muted;
+            }
+            if (typeof parsed.autoNext === "boolean") {
+                root.autoNext = parsed.autoNext;
+            }
+            if (mpvProcess.running) {
+                syncMpvAudio();
+            }
+        } catch (err) {
+            console.log("[MusicMenuService] Failed to parse saved audio state:", err);
+        }
+    }
+
+    function writeAudioState() {
+        if (!root.storeReady || stateStore.path === "") return;
+        stateStore.setText(JSON.stringify({
+            volume: root.volume,
+            muted: root.muted,
+            autoNext: root.autoNext
+        }, null, 2));
+    }
+
+    function scheduleSaveState() {
+        if (!root.storeReady) {
+            root.userAdjustedBeforeLoad = true;
+            return;
+        }
+        saveStateTimer.restart();
+    }
+
+    onAutoNextChanged: if (root.storeReady) scheduleSaveState()
+
+    Component.onDestruction: {
+        if (saveStateTimer.running) {
+            saveStateTimer.stop();
+            writeAudioState();
+        }
+    }
+
+    function setVolume(val) {
+        const next = Math.round(Math.max(0.0, Math.min(1.0, Number(val) || 0.0)) * 100) / 100;
+        volume = next;
+        if (next > 0 && muted) {
+            muted = false;
+        }
+        syncMpvAudio();
+        scheduleSaveState();
+    }
+
+    function changeVolume(delta) {
+        setVolume(volume + delta);
+    }
+
+    function setMuted(val) {
+        const next = Boolean(val);
+        if (muted === next) return;
+        muted = next;
+        syncMpvAudio();
+        scheduleSaveState();
+    }
+
+    function toggleMute() {
+        setMuted(!muted);
     }
 
     function togglePause() {
@@ -519,9 +646,13 @@ Singleton {
             splitMarker: "\n"
             onRead: line => {
                 if (line.indexOf("AO:") !== -1 || line.indexOf("Audio:") !== -1) {
+                    const justStarted = root.isBuffering;
                     root.isBuffering = false;
                     if (!root.isPaused) {
                         root.isPlaying = true;
+                    }
+                    if (justStarted) {
+                        root.syncMpvAudio();
                     }
                 }
             }
@@ -567,5 +698,41 @@ Singleton {
     Process {
         id: ipcCommandProcess
         running: false
+        onExited: root.flushMpvIpcQueue()
+    }
+
+    FileView {
+        id: stateStore
+        path: ""
+        onLoaded: {
+            root.storeReady = true;
+            root.loadAudioState();
+        }
+    }
+
+    Process {
+        id: ensureStateFile
+        command: [
+            "sh",
+            "-c",
+            "mkdir -p \"$1\" && [ -f \"$2\" ] || printf '{\"volume\":0.35,\"muted\":false,\"autoNext\":true}' > \"$2\"",
+            "sh",
+            root.cacheDir,
+            root.cachePath
+        ]
+        running: false
+        onExited: {
+            stateStore.path = root.cachePath;
+            stateStore.reload();
+        }
+    }
+
+    Component.onCompleted: ensureStateFile.running = true
+
+    Timer {
+        id: saveStateTimer
+        interval: 80
+        repeat: false
+        onTriggered: root.writeAudioState()
     }
 }

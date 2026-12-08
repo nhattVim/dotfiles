@@ -60,6 +60,10 @@ PanelWindow {
 
     function show(indicator, value, muted) {
         if (!startupCompleted) return;
+        if (indicator === "volume" && OverlayService.activeOverlay === "music") {
+            root.osdVisible = false;
+            return;
+        }
         root.osdIndicator = indicator;
         root.osdValue = Math.max(0, Math.min(1, value));
         root.osdMuted = muted || false;
@@ -169,6 +173,15 @@ PanelWindow {
         id: hideTimer
         interval: 2500
         onTriggered: root.osdVisible = false
+    }
+
+    Connections {
+        target: OverlayService
+        function onActiveOverlayChanged() {
+            if (OverlayService.activeOverlay === "music" && root.osdIndicator === "volume") {
+                root.osdVisible = false;
+            }
+        }
     }
 
     Connections {

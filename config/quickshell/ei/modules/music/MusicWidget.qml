@@ -28,7 +28,7 @@ PanelWindow {
     property string searchText: ""
     property int selectedIndex: 0
     readonly property var displayedTracks: MusicMenuService.filterTracks(searchText)
-    readonly property int volumePercent: Math.round(AudioService.volume * 100)
+    readonly property int volumePercent: Math.round(MusicMenuService.volume * 100)
     readonly property string activeSectionTitle: {
         if (MusicMenuService.activeCategory === "youtube" && MusicMenuService.lastOnlineQuery !== "") {
             return "YOUTUBE: " + String(MusicMenuService.lastOnlineQuery).toUpperCase();
@@ -708,17 +708,17 @@ PanelWindow {
                         spacing: 6
 
                         Text {
-                            text: AudioService.muted || AudioService.volume <= 0 ? "󰝟" : "󰕾"
+                            text: MusicMenuService.muted || MusicMenuService.volume <= 0 ? "󰝟" : "󰕾"
                             font.family: ThemeService.iconFont
                             font.pixelSize: 14
-                            color: AudioService.muted ? ThemeService.danger : ThemeService.foreground
+                            color: MusicMenuService.muted ? ThemeService.danger : ThemeService.foreground
 
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    AudioService.toggleMute();
-                                    searchInput.forceInputFocus();
+                                    MusicMenuService.toggleMute();
+                                    root.focusSearch();
                                 }
                             }
                         }
@@ -735,10 +735,10 @@ PanelWindow {
                                 color: ThemeService.surfaceBright
 
                                 Rectangle {
-                                    width: Math.max(0, Math.min(parent.width, parent.width * (AudioService.muted ? 0 : AudioService.volume)))
+                                    width: Math.max(0, Math.min(parent.width, parent.width * (MusicMenuService.muted ? 0 : MusicMenuService.volume)))
                                     height: parent.height
                                     radius: 0
-                                    color: AudioService.muted ? ThemeService.textDim : ThemeService.primary
+                                    color: MusicMenuService.muted ? ThemeService.textDim : ThemeService.primary
                                 }
                             }
 
@@ -746,20 +746,20 @@ PanelWindow {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onPressed: event => {
-                                    AudioService.setVolume(event.x / width);
-                                    searchInput.forceInputFocus();
+                                    MusicMenuService.setVolume(event.x / width);
+                                    root.focusSearch();
                                 }
                                 onPositionChanged: event => {
-                                    if (pressed) AudioService.setVolume(event.x / width);
+                                    if (pressed) MusicMenuService.setVolume(event.x / width);
                                 }
-                                onWheel: event => AudioService.changeVolume(event.angleDelta.y > 0 ? 0.04 : -0.04)
+                                onWheel: event => MusicMenuService.changeVolume(event.angleDelta.y > 0 ? 0.04 : -0.04)
                             }
                         }
 
                         Text {
                             Layout.preferredWidth: 28
                             horizontalAlignment: Text.AlignRight
-                            text: AudioService.muted ? "MUTE" : (root.volumePercent + "%")
+                            text: MusicMenuService.muted ? "MUTE" : (root.volumePercent + "%")
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 10
                             font.weight: Font.Bold
