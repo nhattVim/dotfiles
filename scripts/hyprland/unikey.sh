@@ -1,5 +1,5 @@
 #!/bin/bash
-# Script to install and setup Fcitx5 with Unikey support
+# Script to install and setup Fcitx5 with Lotus (Vietnamese non-preedit IME)
 
 # source library
 . <(curl -fsSL https://raw.githubusercontent.com/nhattVim/dotfiles/refs/heads/master/scripts/lib.sh)
@@ -7,33 +7,46 @@ declare -F ok >/dev/null || { echo "Failed to load lib.sh" >&2; exit 1; }
 
 pkgs=(
     fcitx5
-    fcitx5-unikey
     fcitx5-gtk
     fcitx5-qt
+    fcitx5-lotus
     fcitx5-configtool
 )
 
 # Install packages
-note "Installing Fcitx5..."
+note "Installing Fcitx5 and Lotus..."
 for PKG in "${pkgs[@]}"; do
     install_arch_pkg "$PKG"
 done
 
+# Enable uinput kernel module & Lotus server for non-preedit typing
+act "Enabling Lotus uinput server for $(whoami)..."
+sudo modprobe uinput 2>/dev/null || true
+if command -v udevadm &>/dev/null; then
+    sudo udevadm control --reload-rules 2>/dev/null || true
+    sudo udevadm trigger --subsystem-match=misc --sysname-match=uinput 2>/dev/null || true
+fi
+if systemctl list-unit-files "fcitx5-lotus-server@.service" &>/dev/null; then
+    sudo systemctl enable --now "fcitx5-lotus-server@$(whoami).service" ||
+        note "Could not enable fcitx5-lotus-server@$(whoami).service automatically."
+fi
+
 # Fcitx5 config directory
 CONFIG_DIR="$HOME/.config/fcitx5"
+LOTUS_CONF="$CONFIG_DIR/conf/lotus.conf"
 
-# Setup Unikey
-note "Setup Unikey (Vietnamese keyboard)..."
-mkdir -p "$CONFIG_DIR"
+# Setup Lotus
+note "Setup Lotus (Vietnamese keyboard, non-preedit mode)..."
+mkdir -p "$CONFIG_DIR/conf"
 
-cat <<EOF | tee "$CONFIG_DIR/profile"
+cat <<EOF | tee "$CONFIG_DIR/profile" >/dev/null
 [Groups/0]
 # Group Name
 Name=Default
 # Layout
 Default Layout=us
 # Default Input Method
-DefaultIM=unikey
+DefaultIM=lotus
 
 [Groups/0/Items/0]
 # Name
@@ -43,13 +56,25 @@ Layout=
 
 [Groups/0/Items/1]
 # Name
-Name=unikey
+Name=lotus
 # Layout
 Layout=
 
 [GroupOrder]
 0=Default
 EOF
+
+if [[ ! -f "$LOTUS_CONF" ]]; then
+    cat <<EOF >"$LOTUS_CONF"
+Mode=Uinput (Smooth)
+InputMethod=Telex
+OutputCharset=Unicode
+EOF
+elif grep -q '^Mode=' "$LOTUS_CONF"; then
+    sed -i 's/^Mode=.*/Mode=Uinput (Smooth)/' "$LOTUS_CONF"
+else
+    printf '\nMode=Uinput (Smooth)\n' >>"$LOTUS_CONF"
+fi
 
 # Update Hotkey/TriggerKeys in Fcitx5 config
 act "Updating Fcitx5 Hotkey/TriggerKeys to Control + Left Shift"
@@ -81,7 +106,7 @@ if [[ -n "$WAYLAND_DISPLAY" || -n "$DISPLAY" ]]; then
         exit 1
     fi
 
-    ok "Fcitx5 is now running!"
+    ok "Fcitx5 with Lotus is now running!"
 else
     note "No display session active; Fcitx5 will start automatically with Hyprland."
 fi
