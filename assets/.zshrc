@@ -77,7 +77,7 @@ function nvims() {
 alias yu='yay -Syu'
 alias yi='yay -S'
 alias yr='yay -Rns'
-alias yc='yay -Yc --noconfirm && yay -Sc --noconfirm'
+alias yc='sudo rm -rf /var/cache/pacman/pkg/download-* && yay -Yc --noconfirm && yay -Sc --noconfirm'
 alias pclean='[[ -n "$(pacman -Qdtq)" ]] && sudo pacman -Rns $(pacman -Qdtq)'
 
 # Lsd

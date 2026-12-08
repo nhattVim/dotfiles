@@ -5,7 +5,7 @@
 # variables
 wallpaper="$HOME/Pictures/Wallpapers/anime-night.jpg"
 color_scheme="prefer-dark"
-gtk_theme="adw-gtk3-dark"
+gtk_theme="Tokyonight-Dark"
 icon_theme="Tokyonight-SE"
 cursor_theme="Bibata-Modern-Ice"
 cursor_size=24
